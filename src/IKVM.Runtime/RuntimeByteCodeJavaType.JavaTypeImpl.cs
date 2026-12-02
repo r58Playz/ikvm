@@ -1161,6 +1161,9 @@ namespace IKVM.Runtime
 #else
                     if (fld.IsFinal && wrapper.IsInterface)
                         attribs |= FieldAttributes.InitOnly;
+                    else if (JVM.StaticFinalConst && fld.IsFinal && fld.IsStatic && fld.Signature is "I" or "J" or "Z" or "B" or "S" or "C" &&
+                             classFile.IsStaticFinalWrittenOnlyInClinit(fld))
+                        attribs |= FieldAttributes.InitOnly;   // IKVM_STATIC_FINAL_CONST; mono's fold takes no R4 / R8
 #endif
 
                     field = DefineField(realFieldName, fw.FieldTypeWrapper, attribs, fld.IsVolatile);

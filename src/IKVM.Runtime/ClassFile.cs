@@ -1682,6 +1682,28 @@ namespace IKVM.Runtime
             return false;
         }
 
+        /// <summary>
+        /// IKVM_STATIC_FINAL_CONST (JVM.StaticFinalConst): whether only &lt;clinit&gt; can write this class's static final
+        /// field. No other class may write it (MethodAnalyzer), so a scan of this class's own methods for a putstatic to it
+        /// outside &lt;clinit&gt; is complete. Done for every version: the JVM 9+ rule for class files of 53+ is enforced by
+        /// IKVM only under StrictFinalFieldSemantics, so a generated class could break it here. Writes through Unsafe or
+        /// reflection hacks are not seen, as HotSpot, which trusts static finals, does not see them either.
+        /// </summary>
+        internal bool IsStaticFinalWrittenOnlyInClinit(Field field)
+        {
+            foreach (var m in methods)
+            {
+                if (m.IsClassInitializer)
+                    continue;
+
+                var instructions = m.Instructions;
+                if (instructions != null && HasStaticFieldWrite(instructions, 0, instructions.Length, field))
+                    return false;
+            }
+
+            return true;
+        }
+
         private bool HasStaticFieldWrite(Method.Instruction[] instructions, int checkStart, int checkEnd, Field field)
         {
             for (int i = checkStart; i < checkEnd; i++)

@@ -140,6 +140,18 @@ namespace IKVM.Runtime
         /// </summary>
         internal static readonly bool ArraycopyNoEh = SafeGetEnvironmentVariable("IKVM_ARRAYCOPY_NOEH") != "0";
 
+        /// <summary>
+        /// IKVM_STATIC_FINAL_CONST (wasm fork, findings M90): a runtime-defined class's non-constant static final field of
+        /// integral or boolean type is InitOnly when nothing but its class initializer writes it: no putstatic to it
+        /// outside &lt;clinit&gt; in its own class (no other class may write it; ClassFile.IsStaticFinalWrittenOnlyInClinit).
+        /// mono folds an InitOnly static of an initialized class into a constant at JIT time (method-to-ir.c, LDSFLD), as
+        /// HotSpot trusts static finals; IKVM's Java &lt;clinit&gt; is the CLR type initializer, so "initialized" is Java's.
+        /// Without it only interface fields are InitOnly outside the importer. On by default since 2026-12-01 ("0" = off),
+        /// promoted with the wasm JIT's MONO_WASM_JIT_ARRAYCOPY and S2_HOT_LIMIT=240 as one combination (findings M95: N100
+        /// proxy jbox2d -1.4% cycles, mctick -1.9%; M4 P-cores mctick -1.7%; game and fault gates clean).
+        /// </summary>
+        internal static readonly bool StaticFinalConst = SafeGetEnvironmentVariable("IKVM_STATIC_FINAL_CONST") != "0";
+
         // Cap on successful recompiles (0 = unlimited). Used to bisect a recompile-induced fault down to the
         // first N methods.
         internal static readonly int LazyRecompileLimit = ParseInt(SafeGetEnvironmentVariable("IKVM_LAZY_RECOMPILE_LIMIT"), 0);
