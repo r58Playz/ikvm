@@ -255,8 +255,14 @@ namespace IKVM.Runtime
         // LevelChunkSection at 14-15 k casts a tick each, 2026-11-21 census). With this on, the analyzer types the call's
         // result with the constant pool's now-loadable type and the compiler casts once, right after the call
         // (MethodAnalyzer.GetRetypedReturnType; the same restrictions as fields). Candidacy is untouched: a callee return
-        // type still makes no method a relink candidate (compiler.cs, typed-spindle s1's bridge recursion). "1" = on.
-        internal static readonly bool LazyRetypeReturns = SafeGetEnvironmentVariable("IKVM_LAZY_RETYPE_RET") == "1";
+        // type still makes no method a relink candidate (compiler.cs, typed-spindle s1's bridge recursion). Exact: the cast
+        // is still a cast, only made once. mcgen (26.2 world generation) on the N100 proxy, runtime build49 (its JIT's
+        // CAST_ELIM 43), 2026-12-03, n=2 a side: 396.9 -> 386.3 M cycles a chunk (-2.7%, disjoint), and 399.8 -> 392.1 in the
+        // promotion batch (-1.9%, overlapping); with the reads also left unchecked (an instrument) 388.8, so nothing is left
+        // for an unchecked read here (findings M95 g30 / g31). Same batches: mctick level on the N100 (46.54 -> 46.59 M
+        // cycles a tick, n=2) and -2.0% on the Mac P-cores; jbox2d -1.5% cycles on the N100 (n=4), level on the Mac (n=4).
+        // Game gate (262n x2, 262u, mcsr) and an 8-run mctick fault gate clean (e67). Default ON since 2026-12-03; "0" = off.
+        internal static readonly bool LazyRetypeReturns = SafeGetEnvironmentVariable("IKVM_LAZY_RETYPE_RET") != "0";
 
         // wasm fork: the PARAMETER half of the retyping. A generation-2 body checks each erased (unloadable) parameter once
         // at entry (Compiler, TryResolveForEntryCheck: `ldarg; castclass T; pop`), but the parameter keeps its erased
