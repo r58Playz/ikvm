@@ -391,9 +391,14 @@ namespace IKVM.Runtime
         /// <summary>
         /// The resolving slow path of an IKVM_LAZY_VERIFY_STORES store check (Compiler.EmitErasedFieldStoreCheck): checks
         /// <paramref name="value"/> (not null) as CheckErasedFieldStore does and publishes the call site's InstanceCheck --
-        /// the type's, or java.lang.Object's for an interface target, which accepts any reference -- so later executions test
-        /// the cache and never come here unless the test fails (then this throws).
+        /// the type's, or `obj is object` for an interface target, which accepts any reference -- so later executions test
+        /// the cache and never come here unless the test fails (then this throws). A type with no InstanceCheck yet (not
+        /// finished) leaves the cache empty and resolves again next time (counted as nocache).
         /// </summary>
+#if !FIRST_PASS
+        static RuntimeJavaType.InstanceCheck anyReferenceCheck;   // `obj is object`: an interface target's cached check
+#endif
+
         public static void CheckErasedFieldStoreResolve(object value, global::java.lang.Class declaringClass, string fieldTypeName, ref object cache)
         {
 #if FIRST_PASS
@@ -404,14 +409,17 @@ namespace IKVM.Runtime
             var element = tw.IsArray ? tw.GetUltimateElementTypeWrapper() : tw;
             if (element.IsInterface)
             {
-                var any = JVM.Context.JavaBase.TypeOfJavaLangObject.DynamicInstanceCheck;
-                if (any != null)
-                    Volatile.Write(ref cache, any);
+                // not java.lang.Object's DynamicInstanceCheck: Object is remapped, so it has none (null), and an interface
+                // site never cached -- every non-null store resolved the type by name again (mcgen on the Mac, 2026-12-03:
+                // 39,980 resolves a run before, 6,052 after; findings M95 e64 / e65)
+                Volatile.Write(ref cache, anyReferenceCheck ??= RuntimeJavaType.InstanceCheck.For(typeof(object)));
                 return;
             }
             var check = tw.DynamicInstanceCheck;
             if (check != null)
                 Volatile.Write(ref cache, check);
+            else
+                System.Threading.Interlocked.Increment(ref LazyBodyStats.VStoreRuntimeNoCache);
             if (!tw.DynamicIsInstance(value))
                 DynamicCastFailed(value, tw.ClassObject);
 #endif
