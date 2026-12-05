@@ -403,12 +403,9 @@ public abstract sealed class EnumSet<E extends Enum<E>> extends AbstractSet<E>
      * stock type test's answer for it without asking for its class.
      */
     final boolean isOwnConstant(Object e) {
-        if (e instanceof Enum<?> en) {
-            int o = en.ordinal();
-            Enum<?>[] u = universe;
-            return o < u.length && u[o] == e;
-        }
-        return false;
+        // one expression: under the JIT's 60-byte inline limit (the if / pattern-variable form is 65 bytes of IL)
+        Enum<?>[] u = universe; int o;
+        return e instanceof Enum && (o = ((Enum<?>) e).ordinal()) < u.length && u[o] == e;
     }
 
     /**

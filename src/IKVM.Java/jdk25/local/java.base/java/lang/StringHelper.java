@@ -1193,10 +1193,17 @@ final class StringHelper {
     }
 
     static int hashCode(cli.System.String _this) {
+        // s[0]*31^(n-1) + ... + s[n-1], four characters a step: h*31^4 + s[i]*31^3 + s[i+1]*31^2 + s[i+2]*31 + s[i+3].
+        // int arithmetic wraps, so the regrouping is exact. The serial h = 31h + c puts one multiply-add per character on
+        // the critical path; this puts one per four. A System.String has no field to cache the hash in, so every
+        // String.hashCode recomputes it (Identifier / TagKey / record keys of hash lookups, every call).
+        int n = _this.get_Length();
         int h = 0;
-        // NOTE having the get_Length in the for condition is actually faster than hoisting it,
-        // the CLR JIT recognizes this pattern and optimizes the array bounds check in get_Chars.
-        for (int i = 0; i < _this.get_Length(); i++) {
+        int i = 0;
+        for (; i + 3 < n; i += 4) {
+            h = h * 923521 + _this.get_Chars(i) * 29791 + _this.get_Chars(i + 1) * 961 + _this.get_Chars(i + 2) * 31 + _this.get_Chars(i + 3);
+        }
+        for (; i < n; i++) {
             h = h * 31 + _this.get_Chars(i);
         }
         return h;

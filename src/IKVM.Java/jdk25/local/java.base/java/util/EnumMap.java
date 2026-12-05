@@ -256,6 +256,25 @@ public class EnumMap<K extends Enum<K>, V> extends AbstractMap<K, V>
                 unmaskNull(vals[((Enum<?>)key).ordinal()]) : null);
     }
 
+    /**
+     * IKVM: Map's default getOrDefault is get, then containsKey when get answered null: two interface calls back into
+     * this map and the key test twice. For an EnumMap itself the same answer is one read: a key that is not this map's
+     * (null, another enum's constant, not an enum) has no mapping, a mapped key gives its value (null included, masked
+     * as NULL), an unmapped one the default. A subclass may override get or containsKey, so it keeps Map's default
+     * (OpenJDK's EnumMap does not declare getOrDefault).
+     */
+    @Override
+    public V getOrDefault(Object key, V defaultValue) {
+        if (getClass() == EnumMap.class) {
+            if (!isOwnConstant(key) && !isValidKey(key))
+                return defaultValue;
+            Object v = vals[((Enum<?>)key).ordinal()];
+            return v != null ? unmaskNull(v) : defaultValue;
+        }
+        V v;
+        return (((v = get(key)) != null) || containsKey(key)) ? v : defaultValue;
+    }
+
     // Modification Operations
 
     /**
@@ -333,12 +352,9 @@ public class EnumMap<K extends Enum<K>, V> extends AbstractMap<K, V>
      * is the getClass() test's answer for it without asking for its class.
      */
     private boolean isOwnConstant(Object key) {
-        if (key instanceof Enum<?> en) {
-            int o = en.ordinal();
-            K[] u = keyUniverse;
-            return o < u.length && u[o] == key;
-        }
-        return false;
+        // one expression: 58 bytes of IL against 65 for the if / pattern-variable form, under the JIT's 60-byte inline limit
+        K[] u = keyUniverse; int o;
+        return key instanceof Enum && (o = ((Enum<?>) key).ordinal()) < u.length && u[o] == key;
     }
 
     // Bulk Operations
