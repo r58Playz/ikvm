@@ -913,7 +913,7 @@ namespace IKVM.Runtime
                 eic.Emitter.Emit(OpCodes.Stelem_Ref);
 
                 if (isVolatile)
-                    eic.Emitter.EmitMemoryBarrier();
+                    eic.Emitter.EmitMemoryBarrierKeep();   // the store has no volatile. prefix (CodeEmitter.EmitMemoryBarrierKeep)
 
                 eic.Emitter.ReleaseTempLocal(array);
                 eic.Emitter.ReleaseTempLocal(index);
@@ -960,7 +960,7 @@ namespace IKVM.Runtime
                     // we don't use FieldWrapper.EmitSet(), but emit the store directly
                     eic.Emitter.Emit(fw.IsStatic ? OpCodes.Stsfld : OpCodes.Stfld, fw.GetField());
                     if (isVolatile)
-                        eic.Emitter.EmitMemoryBarrier();
+                        eic.Emitter.EmitMemoryBarrierKeep();   // the store has no volatile. prefix (CodeEmitter.EmitMemoryBarrierKeep)
 
                     eic.NonLeaf = false;
                     return true;

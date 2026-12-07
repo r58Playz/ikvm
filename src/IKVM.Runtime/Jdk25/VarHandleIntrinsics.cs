@@ -882,7 +882,7 @@ namespace IKVM.Runtime
                     il.Emit(element == p.INT ? OpCodes.Stelem_I4 : OpCodes.Stelem_I8);
 
                 if (mode == "setVolatile")
-                    il.EmitMemoryBarrier();
+                    il.EmitMemoryBarrierKeep();   // the stelem has no volatile. prefix (CodeEmitter.EmitMemoryBarrierKeep)
             }
             else
             {

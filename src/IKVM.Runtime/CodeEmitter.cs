@@ -134,6 +134,7 @@ namespace IKVM.Runtime
             ClearStack,
             MonitorEnter,
             MonitorExit,
+            MemoryBarrierKeep,
 
         }
 
@@ -358,6 +359,7 @@ namespace IKVM.Runtime
                     ilgen_real.Emit(OpCodes.Br_S, (sbyte)-2); // bogus target of implicit leave
                     break;
                 case CodeType.MemoryBarrier:
+                case CodeType.MemoryBarrierKeep:
                     ilgen_real.Emit(OpCodes.Call, context.CodeEmitterFactory.MemoryBarrierMethod);
                     break;
                 case CodeType.MonitorEnter:
@@ -1730,6 +1732,17 @@ namespace IKVM.Runtime
             }
         }
 
+        static bool IsMemoryLoad(OpCode op)
+        {
+            return op == OpCodes.Ldfld || op == OpCodes.Ldsfld || op == OpCodes.Ldobj
+                || op == OpCodes.Ldelem || op == OpCodes.Ldelem_I || op == OpCodes.Ldelem_I1 || op == OpCodes.Ldelem_I2
+                || op == OpCodes.Ldelem_I4 || op == OpCodes.Ldelem_I8 || op == OpCodes.Ldelem_R4 || op == OpCodes.Ldelem_R8
+                || op == OpCodes.Ldelem_Ref || op == OpCodes.Ldelem_U1 || op == OpCodes.Ldelem_U2 || op == OpCodes.Ldelem_U4
+                || op == OpCodes.Ldind_I || op == OpCodes.Ldind_I1 || op == OpCodes.Ldind_I2 || op == OpCodes.Ldind_I4
+                || op == OpCodes.Ldind_I8 || op == OpCodes.Ldind_R4 || op == OpCodes.Ldind_R8 || op == OpCodes.Ldind_Ref
+                || op == OpCodes.Ldind_U1 || op == OpCodes.Ldind_U2 || op == OpCodes.Ldind_U4;
+        }
+
         private void RemoveRedundantMemoryBarriers()
         {
             int lastMemoryBarrier = -1;
@@ -1745,6 +1758,10 @@ namespace IKVM.Runtime
                         }
                         lastMemoryBarrier = i;
                         break;
+                    case CodeType.MemoryBarrierKeep:
+                        // never removed, and never the earlier barrier a later one replaces (EmitMemoryBarrierKeep)
+                        lastMemoryBarrier = -1;
+                        break;
                     case CodeType.OpCode:
                         if (code[i].opcode == OpCodes.Volatile)
                         {
@@ -1753,8 +1770,11 @@ namespace IKVM.Runtime
                                 lastMemoryBarrier = -1;
                             }
                         }
-                        else if (code[i].opcode.FlowControl != FlowControl.Next)
+                        else if (code[i].opcode.FlowControl != FlowControl.Next || IsMemoryLoad(code[i].opcode))
                         {
+                            // a load between two barriers: removing the first would let the store before it pass the
+                            // load (StoreLoad), e.g. a volatile store, then a VarHandle getVolatile's ldelem (review
+                            // 2026-12-06); the later barrier comes after the load and orders nothing before it
                             lastMemoryBarrier = -1;
                         }
                         break;
@@ -2689,6 +2709,18 @@ namespace IKVM.Runtime
         internal void EmitMemoryBarrier()
         {
             EmitPseudoOpCode(CodeType.MemoryBarrier, null);
+        }
+
+        /// <summary>
+        /// The full fence after a volatile store emitted WITHOUT the <c>volatile.</c> prefix (the Unsafe and VarHandle
+        /// intrinsics' plain stfld / stsfld / stelem). <see cref="RemoveRedundantMemoryBarriers"/> folds a barrier into the
+        /// next one of the same straight-line code, which is right while the next one is executed as a fence; a runtime
+        /// that drops the fence before a volatile load when no volatile store reaches it (the browser runtime's wasm JIT,
+        /// MONO_WASM_JIT_VOLATILE_LOAD) cannot see an unprefixed store as volatile, so the store must keep its own.
+        /// </summary>
+        internal void EmitMemoryBarrierKeep()
+        {
+            EmitPseudoOpCode(CodeType.MemoryBarrierKeep, null);
         }
 
         internal void EmitTailCallPrevention()
