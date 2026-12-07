@@ -881,6 +881,19 @@ namespace IKVM.Runtime
         }
 
         /// <summary>
+        /// wasm fork: is <paramref name="fw"/> a field whose stores IKVM_LAZY_VERIFY_STORES checks (an erased type)? Never
+        /// in ikvmc, which links eagerly.
+        /// </summary>
+        static bool IsVerifiedErasedField(RuntimeJavaField fw)
+        {
+#if IMPORTER || EXPORTER
+            return false;
+#else
+            return fw.FieldTypeWrapper.IsUnloadable && (JVM.LazyVerifyStores & 1) != 0;
+#endif
+        }
+
+        /// <summary>
         /// Attempts to replace an invocation of an Unsafe put operation with an intrinsic implementation.
         /// </summary>
         /// <param name="eic"></param>
@@ -932,6 +945,9 @@ namespace IKVM.Runtime
                     (!fw.IsFinal || (!fw.IsStatic && eic.Caller.Name == "<init>") || (fw.IsStatic && eic.Caller.Name == "<clinit>")) &&
                     fw.IsAccessibleFrom(fw.DeclaringType, eic.Caller.DeclaringType, fw.DeclaringType) &&
                     eic.GetStackTypeWrapper(0, 0).IsAssignableTo(fw.FieldTypeWrapper) &&
+                    // an erased field's store is checked (IKVM_LAZY_VERIFY_STORES): the runtime Unsafe path does it
+                    // (RuntimeJavaField.CheckErasedStore), the raw stfld below would not
+                    !IsVerifiedErasedField(fw) &&
                     (fw.IsStatic || fw.DeclaringType == eic.GetStackTypeWrapper(0, 2)))
                 {
                     var value = eic.Emitter.AllocTempLocal(fw.FieldTypeWrapper.TypeAsLocalOrStackType);

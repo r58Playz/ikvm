@@ -546,6 +546,21 @@ namespace IKVM.Runtime
         }
 
         /// <summary>
+        /// wasm fork (IKVM_LAZY_VERIFY_STORES bit 1, JVM.cs): a reference stored through Unsafe or JNI into a field whose
+        /// baked CLR type is erased is checked as a compiled putfield's is (ByteCodeHelper.CheckErasedFieldStore). With
+        /// the bit on, reads of such a field trust its type (Compiler.EmitRetypedFieldCast: Unsafe.As), so an unchecked
+        /// wrong-class store would be memory corruption where it was a ClassCastException at the read (review 2026-12-06).
+        /// </summary>
+        void CheckErasedStore<TField>(TField value)
+        {
+            if (typeof(TField).IsValueType || value == null || (JVM.LazyVerifyStores & 1) == 0)
+                return;
+            var ft = FieldTypeWrapper;
+            if (ft.IsUnloadable)
+                ByteCodeHelper.CheckErasedFieldStore(value, DeclaringType.ClassObject, ft.Name);
+        }
+
+        /// <summary>
         /// Performs an unsafe set operation on the field.
         /// </summary>
         /// <typeparam name="TField"></typeparam>
@@ -553,6 +568,7 @@ namespace IKVM.Runtime
         /// <param name="value"></param>
         internal virtual void UnsafeSetValue<TField>(object obj, TField value)
         {
+            CheckErasedStore(value);
             var d = GetUnsafeSetDelegate();
             if (d is Action<object, TField> f)
                 f(obj, value);
@@ -652,6 +668,7 @@ namespace IKVM.Runtime
         /// <returns></returns>
         internal virtual void UnsafeVolatileSet<TField>(object obj, TField value)
         {
+            CheckErasedStore(value);
             var d = GetUnsafeVolatileSetDelegate();
             if (d is Action<object, TField> f)
                 f(obj, value);
@@ -703,6 +720,7 @@ namespace IKVM.Runtime
         /// <returns></returns>
         internal virtual bool UnsafeCompareAndSwap<TField>(object obj, TField expected, TField value)
         {
+            CheckErasedStore(value);
             var d = GetUnsafeCompareAndSwapDelegate();
             return d is Func<object, TField, TField, bool> f ? f(obj, expected, value) : PunnedCompareAndSwap(d, obj, expected, value);
         }
