@@ -285,7 +285,13 @@ namespace IKVM.Runtime
         // part of lazy linking's residue on bytecode known to be valid (the benchmarks). Interfaces, ghosts and remapped
         // types keep their casts. A bit mask: 1 field reads, 2 call results, 4 parameter entry checks; "1" alone was all
         // three before 2026-11-24 evening, so 7 is that. 0 / unset = off.
+        // Compiled in only with the IKVM_INSTRUMENTS build constant (review 2026-12-06): otherwise a page parameter
+        // (ikvmcraft passes IKVM_* from ?wj.<NAME>) could turn type checks off in a shipped build.
+#if IKVM_INSTRUMENTS
         internal static readonly int InstrErasedUnchecked = int.TryParse(SafeGetEnvironmentVariable("IKVM_INSTR_ERASED_UNCHECKED"), out var ieu) ? ieu : 0;
+#else
+        internal const int InstrErasedUnchecked = 0;
+#endif
 
         // wasm fork (plan v2 lever 1b, findings M26/M27): HotSpot's invariant for erased slots, so their reads need no cast.
         // HotSpot checks a typed slot only at the store, in the verifier of the STORING class (loading the slot's class
