@@ -2246,8 +2246,37 @@ namespace IKVM.Runtime
             return IKVM.Java.Externs.ikvm.runtime.Util.getClassFromTypeHandle(typeHandle);
         }
 
+        /// <summary>
+        /// System.arraycopy. Two arrays of one runtime type and a range inside both is exactly .NET's Array.Copy: no
+        /// element can fail its store check, none is converted, and nothing throws. That case calls Array.Copy from the
+        /// caller's own code (this body is small enough to inline), where a runtime may give it a fast path; every other
+        /// case -- nulls, bounds, mixed types, an element the destination cannot hold -- takes ArraycopyChecked, which
+        /// throws Java's exceptions. IKVM_ARRAYCOPY_SAME=0 sends every copy there.
+        /// </summary>
         [DebuggerStepThrough]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void arraycopy(object src, int srcStart, object dest, int destStart, int len)
+        {
+#if FIRST_PASS
+            throw new NotImplementedException();
+#else
+            if (JVM.ArraycopySame && src != null && dest != null && (object)src.GetType() == (object)dest.GetType() && src is Array s)
+            {
+                Array d = Unsafe.As<Array>(dest);
+                if (len >= 0 && srcStart >= 0 && destStart >= 0 && srcStart <= s.Length - len && destStart <= d.Length - len)
+                {
+                    Array.Copy(s, srcStart, d, destStart, len);
+                    return;
+                }
+            }
+
+            ArraycopyChecked(src, srcStart, dest, destStart, len);
+#endif
+        }
+
+        // arraycopy's every case with Java's checks and exceptions: the body arraycopy had before its same-type fast path.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ArraycopyChecked(object src, int srcStart, object dest, int destStart, int len)
         {
 #if FIRST_PASS
             throw new NotImplementedException();

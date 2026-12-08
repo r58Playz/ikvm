@@ -85,12 +85,14 @@ namespace IKVM.Runtime
             if (IsStatic == false && DeclaringType.IsNonPrimitiveValueType)
                 il.Emit(OpCodes.Unbox, DeclaringType.TypeAsLocalOrStackType);
 
-            // conduct load operation with volatile tag if field is volatile
+            // conduct load operation with volatile tag if field is volatile. A volatile read is an acquire load and nothing
+            // more (wasm fork, 2026-12-08): the StoreLoad order Java gives volatiles is the full barrier after every volatile
+            // store (EmitSetImpl, EmitUnsafeVolatileSetImpl), the JSR-133 cookbook's mapping for multi-copy-atomic hardware,
+            // which is what .NET's memory model assumes (docs/design/specs/Memory-model.md, "Hardware considerations").
+            // ByteCodeHelper's VolatileRead helpers (Unsafe's get*Volatile) were already acquire-only. The barrier that
+            // stood here cost a full fence on every volatile read; CodeEmitter merged a store's trailing barrier into it.
             if (IsVolatile)
-            {
-                il.EmitMemoryBarrier();
                 il.Emit(OpCodes.Volatile);
-            }
 
             if (IsStatic)
                 il.Emit(OpCodes.Ldsfld, fi);
@@ -220,7 +222,7 @@ namespace IKVM.Runtime
                 il.Emit(OpCodes.Call, DeclaringType.Context.ByteCodeHelperMethods.VolatileReadDouble);
             else
             {
-                il.EmitMemoryBarrier();
+                // an acquire load, as in EmitGetImpl
                 il.Emit(OpCodes.Volatile);
                 FieldTypeWrapper.EmitLdind(il);
             }

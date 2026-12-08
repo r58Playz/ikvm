@@ -141,6 +141,15 @@ namespace IKVM.Runtime
         internal static readonly bool ArraycopyNoEh = SafeGetEnvironmentVariable("IKVM_ARRAYCOPY_NOEH") != "0";
 
         /// <summary>
+        /// IKVM_ARRAYCOPY_SAME (wasm fork, 2026-12-08): ByteCodeHelper.arraycopy, inlined into its caller, sends a copy
+        /// between two arrays of one runtime type with the range inside both to Array.Copy (Java's semantics and .NET's are
+        /// the same there), so a runtime's own fast path for Array.Copy reaches System.arraycopy. It replaced the wasm
+        /// JIT's interception of this method by name (MONO_WASM_JIT_ARRAYCOPY before 2026-12-08). "0" sends every copy
+        /// to ArraycopyChecked, the method's old body.
+        /// </summary>
+        internal static readonly bool ArraycopySame = SafeGetEnvironmentVariable("IKVM_ARRAYCOPY_SAME") != "0";
+
+        /// <summary>
         /// IKVM_STATIC_FINAL_CONST (wasm fork, findings M90): a runtime-defined class's non-constant static final field of
         /// integral or boolean type is InitOnly when nothing but its class initializer writes it: no putstatic to it
         /// outside &lt;clinit&gt; in its own class (no other class may write it; ClassFile.IsStaticFinalWrittenOnlyInClinit).

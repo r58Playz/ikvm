@@ -2713,10 +2713,11 @@ namespace IKVM.Runtime
 
         /// <summary>
         /// The full fence after a volatile store emitted WITHOUT the <c>volatile.</c> prefix (the Unsafe and VarHandle
-        /// intrinsics' plain stfld / stsfld / stelem). <see cref="RemoveRedundantMemoryBarriers"/> folds a barrier into the
-        /// next one of the same straight-line code, which is right while the next one is executed as a fence; a runtime
-        /// that drops the fence before a volatile load when no volatile store reaches it (the browser runtime's wasm JIT,
-        /// MONO_WASM_JIT_VOLATILE_LOAD) cannot see an unprefixed store as volatile, so the store must keep its own.
+        /// intrinsics' plain stfld / stsfld / stelem), which <see cref="RemoveRedundantMemoryBarriers"/> never folds into a
+        /// later barrier. Folding is right while the later one is executed as a fence; it was not while the browser
+        /// runtime's wasm JIT dropped the fence a volatile load used to carry (MONO_WASM_JIT_VOLATILE_LOAD, and those
+        /// fences, are gone since 2026-12-08: RuntimeSimpleJavaField.EmitGetImpl), so these stores kept their own. Every
+        /// barrier IKVM emits is now a fence on every runtime, so folding these would be sound too; they stay unfolded.
         /// </summary>
         internal void EmitMemoryBarrierKeep()
         {
