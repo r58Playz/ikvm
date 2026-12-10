@@ -516,8 +516,10 @@ namespace IKVM.Runtime
 
 #if FIRST_PASS == false && IMPORTER == false && EXPORTER == false
         static string RelinkBackendSuffix() => RelinkBackend.Name == "none" ? "" : " backend=" + RelinkBackend.Name;
+        static int AccessGrantsAdded() => AccessGrants.Granted;
 #else
         static string RelinkBackendSuffix() => "";
+        static int AccessGrantsAdded() => 0;
 #endif
 
         internal static void Report()
@@ -526,7 +528,7 @@ namespace IKVM.Runtime
                 return;
 
             Console.WriteLine($"[IKVM lazybody] eval seen={Seen} accepted={Accepted} opOnly={OperandOnly} typeOnly={TypeOnly} fieldRetyped={FieldRetyped} (gen2 {FieldRetypedGen2}, memo {CastMemoSites}) returnRetyped={ReturnRetyped} argRetyped={ArgRetyped} instrUnchecked={InstrUnchecked} vstore=proven:{VStoreProven}/cast:{VStoreCast}/rt:{VStoreRuntime}/rtcalls:{VStoreRuntimeCalls}(nocache {VStoreRuntimeNoCache})/binder:{VStoreBinderCast}/decline:{VStoreBinderDecline}/readElided:{VStoreReadElided}/rtCross:{VStoreRtCross}/rtUnloaded:{VStoreRtUnloaded}(gen2 {VStoreRtUnloadedGen2}) argIfaceSkipped={ArgIfaceSkipped} nodynSig={NoDynSig} sigOnly={SigOnly} rej: shape={RejShape} nodyn={RejNoDynamic} arity={RejArity} sigAwkward={RejSigAwkward} sigUnloadable={RejSigUnloadable} eh={RejExceptionHandlers}");
-            Console.WriteLine($"[IKVM privileged] direct={PrivilegedDirect} binder={PrivilegedBinder} (IKVM_PRIVILEGED_DIRECT={(JVM.PrivilegedDirect ? 1 : 0)}) | default_impl resolved={DefaultImplResolved} unresolved={DefaultImplUnresolved} byToken={DefaultImplByToken} (IKVM_LAZY_DEFAULT_IMPL={(JVM.LazyDefaultImpl ? 1 : 0)})");
+            Console.WriteLine($"[IKVM privileged] direct={PrivilegedDirect} binder={PrivilegedBinder} (IKVM_PRIVILEGED_DIRECT={(JVM.PrivilegedDirect ? 1 : 0)}) accessGrants={AccessGrantsAdded()} (IKVM_ACCESS_GRANTS={(JVM.AccessGrants ? 1 : 0)}) | default_impl resolved={DefaultImplResolved} unresolved={DefaultImplUnresolved} byToken={DefaultImplByToken} (IKVM_LAZY_DEFAULT_IMPL={(JVM.LazyDefaultImpl ? 1 : 0)})");
             Console.WriteLine($"[IKVM lazybody] gen2 clean={Gen2Clean} unexpectedDynamic={Gen2UnexpectedDynamic} callerID={Gen2CallerID} depWaits={DependencyWaits} missingSite={MissingBakedSite} bakedLambda={Gen2BakedLambdaSite} cidReal={Gen2CallerIDReal} cidReused={Gen2CallerIDReused} cidForeign={Gen2CallerIDForeign} scratchShared={Gen2ScratchShared} slim={(JVM.LazySlim ? 1 : 0)} released={Released}");
             if (JVM.LazyInPlace)
                 Console.WriteLine($"[IKVM lazybody] inplace ok={InPlaceOk} late={InPlaceLate} declined={InPlaceDeclined} failed={InPlaceFailed} unsupported={InPlaceUnsupported} queued={InPlaceQueued} batches={InPlaceBatches} deferrals={InPlaceDeferrals} forced={InPlaceForced}{RelinkBackendSuffix()}");

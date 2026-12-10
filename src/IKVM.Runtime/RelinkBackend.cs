@@ -26,9 +26,9 @@ namespace IKVM.Runtime
     /// <list type="bullet">
     /// <item>an instance <c>synchronized</c> target locks in its prolog (MethodImplAttributes.Synchronized), so generation 2
     /// locks its receiver in IL when a backend is active (FinishContext.LocksReceiver);</item>
-    /// <item>CoreCLR checks CLR access, and the scratch type is not the Java class: a protected member of a superclass in
-    /// another assembly fails with FieldAccessException/MethodAccessException unless the host grants the dynamic
-    /// assemblies [IgnoresAccessChecksTo] (the CoreCLR arm's startup hook does); mono checks none;</item>
+    /// <item>the scratch type is not the Java class, so a protected member of a superclass in another assembly is CLR access
+    /// it does not have: AccessGrants' [IgnoresAccessChecksTo] supplies it (FieldAccessException/MethodAccessException on
+    /// CoreCLR without it);</item>
     /// <item>stack frames name the scratch method (CallerID methods are declined before this point).</item>
     /// </list>
     /// It is a separate assembly so IKVM.Runtime takes no dependency on one (the MonoMod backend,

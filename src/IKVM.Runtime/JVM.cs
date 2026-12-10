@@ -352,11 +352,17 @@ namespace IKVM.Runtime
         // `X$$Lambda$N`, built when IKVM's own LambdaMetafactory.Emit refuses) calling its HOST's private member, rewritten
         // by MethodAnalyzer.PatchInvoke -- calls the resolved method directly instead of through the dynamic binder, whose
         // InvokeSpecial kind has no direct-delegate case (ByteCodeHelper.TryCreateDirectBinderDelegate) and so runs four
-        // delegate hops plus LambdaForm frames per lambda call. Sound ONLY because this mono fork skips method access
-        // checks (metadata/class.c mono_method_can_access_method returns TRUE); on a stock runtime the call would throw
-        // MethodAccessException. Constructors and CallerID methods keep the binder. Minecraft server tick (plan2x/py b t t b):
+        // delegate hops plus LambdaForm frames per lambda call. The CLR access this needs (a private member of another type)
+        // comes from AccessGrants' [IgnoresAccessChecksTo]; until 2026-12-09 it came from the wasm fork's mono skipping
+        // access checks, and a stock runtime threw MethodAccessException. Constructors and CallerID methods keep the binder.
+        // Minecraft server tick (plan2x/py b t t b):
         // instructions -2.6%, calls -5.0% (both disjoint), cycles -1.4% (overlapping). "0" is the A/B.
         internal static readonly bool PrivilegedDirect = SafeGetEnvironmentVariable("IKVM_PRIVILEGED_DIRECT") != "0";
+
+        // wasm fork (2026-12-09): every IKVM dynamic assembly is granted [IgnoresAccessChecksTo] the Java assemblies and the
+        // other dynamic assemblies (AccessGrants), so the CLR access checks pass on any runtime that makes them. Default 1;
+        // "0" is the positive control for the wasm fork's MONO_ACCESS_AUDIT, which must then report refusals.
+        internal static readonly bool AccessGrants = SafeGetEnvironmentVariable("IKVM_ACCESS_GRANTS") != "0";
 
         // wasm fork (R412): install a relinked interface DEFAULT method's body on its static `<default>` helper, not on the
         // abstract interface method (ByteCodeHelper.RelinkTarget). Without it every default-method relink is counted

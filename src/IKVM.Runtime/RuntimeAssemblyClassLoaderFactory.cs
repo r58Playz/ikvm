@@ -80,13 +80,23 @@ namespace IKVM.Runtime
 
             loader = Create(assembly);
 
+            var added = false;
             lock (assemblyClassLoaders)
             {
                 if (assemblyClassLoaders.TryGetValue(assembly, out var existing))
                     loader = existing;
                 else
+                {
                     assemblyClassLoaders.Add(assembly, loader);
+                    added = true;
+                }
             }
+
+#if !IMPORTER && !EXPORTER && !FIRST_PASS
+            // the dynamic assemblies' code may reach its non-public members (AccessGrants)
+            if (added)
+                AccessGrants.AddJavaAssembly(assembly);
+#endif
 
             return loader;
         }

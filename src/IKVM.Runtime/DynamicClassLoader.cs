@@ -470,6 +470,11 @@ namespace IKVM.Runtime
 #endif
 
             moduleBuilder.SetCustomAttribute(new CustomAttributeBuilder(typeof(IKVM.Attributes.JavaModuleAttribute).GetConstructor(Type.EmptyTypes), new object[0]));
+
+#if !FIRST_PASS
+            // last: once granted, other threads add attributes to this assembly too (AccessGrants)
+            AccessGrants.AddDynamic(context, assemblyBuilder);
+#endif
             return moduleBuilder;
         }
 
