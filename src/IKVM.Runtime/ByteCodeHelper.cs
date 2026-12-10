@@ -711,6 +711,21 @@ namespace IKVM.Runtime
         }
 
         /// <summary>
+        /// Called by every class initializer IKVM compiles, with its own type, as it returns normally (IKVM_MH_INIT_DONE):
+        /// the record <see cref="ClassInitTracker"/> answers Unsafe.shouldBeInitialized from. Never throws. Declared
+        /// unconditionally with only the body compiled out, like RelinkBody: ikvmc binds it by name against the FIRST_PASS
+        /// reference assembly.
+        /// </summary>
+        public static void ClassInitDone(RuntimeTypeHandle type)
+        {
+#if FIRST_PASS || IMPORTER || EXPORTER
+            throw new NotImplementedException();
+#else
+            ClassInitTracker.Done(type);
+#endif
+        }
+
+        /// <summary>
         /// Called from the hook at the top of an in-place first-generation body. Returns false while any
         /// dynamic-member dependency is still unloaded. The return value is the number of subsequent Gen1
         /// invocations the hook should skip, or -1 once it may disable itself permanently.

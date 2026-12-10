@@ -1701,6 +1701,13 @@ namespace IKVM.Runtime
             if (t != null)
             {
                 System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(t.TypeHandle);
+#if !FIRST_PASS
+                // A remapped class's initializer is its CoreLib base type's (java.lang.String's is System.String's), which
+                // has no IKVM-compiled initializer to report it and which CoreLib ran before any Java code, so this return
+                // cannot be the early one RunClassConstructor makes on the initializing thread (ClassInitTracker).
+                if (IsRemapped)
+                    ClassInitTracker.Done(t.TypeHandle);
+#endif
             }
         }
 

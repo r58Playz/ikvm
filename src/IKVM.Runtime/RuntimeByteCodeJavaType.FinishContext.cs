@@ -1219,10 +1219,13 @@ namespace IKVM.Runtime
 
                     if (clinitIndex != -1)
                     {
+                        // each of its returns reports the initialization finished (Compiler.EmitClassInitDone)
                         CompileConstructorBody(this, ilGenerator, clinitIndex);
                     }
                     else
                     {
+                        ilGenerator.Emit(OpCodes.Ldtoken, typeBuilder);
+                        ilGenerator.Emit(OpCodes.Call, context.ByteCodeHelperMethods.ClassInitDone);
                         ilGenerator.Emit(OpCodes.Ret);
                         ilGenerator.DoEmit();
                     }

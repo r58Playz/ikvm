@@ -2756,8 +2756,9 @@ namespace IKVM.Java.Externs.sun.misc
 
         /// <summary>
         /// IKVM_MH_INIT_DONE (JVM.cs): whether <paramref name="tw"/>'s CLR type initializer -- which runs the Java
-        /// static initializer -- has finished. False whenever that cannot be told (knob off, an array, a type still being
-        /// built, a runtime that does not answer), which keeps every caller on its initializing path.
+        /// static initializer -- has finished, as the initializer itself reported it (ClassInitTracker). False whenever that
+        /// cannot be told (knob off, an array, a type still being built, a class compiled by an ikvmc older than the
+        /// report), which keeps every caller on its initializing path.
         /// </summary>
         static bool ClassInitFinished(RuntimeJavaType tw)
         {
@@ -2770,7 +2771,7 @@ namespace IKVM.Java.Externs.sun.misc
             try
             {
                 var t = tw.IsRemapped ? tw.TypeAsBaseType : tw.TypeAsTBD;
-                return t != null && t is not System.Reflection.Emit.TypeBuilder && LibIkvm.TypeInitialized(t) == 1;
+                return t != null && t is not System.Reflection.Emit.TypeBuilder && ClassInitTracker.IsDone(t);
             }
             catch
             {
@@ -3245,8 +3246,9 @@ namespace IKVM.Java.Externs.sun.misc
                         throw new global::java.lang.IllegalArgumentException();
                 }
                 // StoreLoad: a Java volatile store must not pass a later volatile load. Volatile.Write and `volatile. stind`
-                // are release stores only; until 2026-11-16 the fence IKVM puts in front of every volatile READ supplied it,
-                // and mono's wasm JIT can now drop that fence (MONO_WASM_JIT_VOLATILE_LOAD). Cold: <= 0.01% of a 26.2 tick.
+                // are release stores only, and a volatile read is an acquire load with no fence (RuntimeSimpleJavaField
+                // .EmitGetImpl), so the store carries the full barrier, as a compiled volatile store does (EmitSetImpl).
+                // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
             catch (Exception e) when (e is not global::java.lang.Throwable)
@@ -3315,8 +3317,9 @@ namespace IKVM.Java.Externs.sun.misc
                         break;
                 }
                 // StoreLoad: a Java volatile store must not pass a later volatile load. Volatile.Write and `volatile. stind`
-                // are release stores only; until 2026-11-16 the fence IKVM puts in front of every volatile READ supplied it,
-                // and mono's wasm JIT can now drop that fence (MONO_WASM_JIT_VOLATILE_LOAD). Cold: <= 0.01% of a 26.2 tick.
+                // are release stores only, and a volatile read is an acquire load with no fence (RuntimeSimpleJavaField
+                // .EmitGetImpl), so the store carries the full barrier, as a compiled volatile store does (EmitSetImpl).
+                // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
             catch (Exception e) when (e is not global::java.lang.Throwable)
@@ -3385,8 +3388,9 @@ namespace IKVM.Java.Externs.sun.misc
                         break;
                 }
                 // StoreLoad: a Java volatile store must not pass a later volatile load. Volatile.Write and `volatile. stind`
-                // are release stores only; until 2026-11-16 the fence IKVM puts in front of every volatile READ supplied it,
-                // and mono's wasm JIT can now drop that fence (MONO_WASM_JIT_VOLATILE_LOAD). Cold: <= 0.01% of a 26.2 tick.
+                // are release stores only, and a volatile read is an acquire load with no fence (RuntimeSimpleJavaField
+                // .EmitGetImpl), so the store carries the full barrier, as a compiled volatile store does (EmitSetImpl).
+                // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
             catch (Exception e) when (e is not global::java.lang.Throwable)
@@ -3455,8 +3459,9 @@ namespace IKVM.Java.Externs.sun.misc
                         break;
                 }
                 // StoreLoad: a Java volatile store must not pass a later volatile load. Volatile.Write and `volatile. stind`
-                // are release stores only; until 2026-11-16 the fence IKVM puts in front of every volatile READ supplied it,
-                // and mono's wasm JIT can now drop that fence (MONO_WASM_JIT_VOLATILE_LOAD). Cold: <= 0.01% of a 26.2 tick.
+                // are release stores only, and a volatile read is an acquire load with no fence (RuntimeSimpleJavaField
+                // .EmitGetImpl), so the store carries the full barrier, as a compiled volatile store does (EmitSetImpl).
+                // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
             catch (Exception e) when (e is not global::java.lang.Throwable)
@@ -3524,8 +3529,9 @@ namespace IKVM.Java.Externs.sun.misc
                         break;
                 }
                 // StoreLoad: a Java volatile store must not pass a later volatile load. Volatile.Write and `volatile. stind`
-                // are release stores only; until 2026-11-16 the fence IKVM puts in front of every volatile READ supplied it,
-                // and mono's wasm JIT can now drop that fence (MONO_WASM_JIT_VOLATILE_LOAD). Cold: <= 0.01% of a 26.2 tick.
+                // are release stores only, and a volatile read is an acquire load with no fence (RuntimeSimpleJavaField
+                // .EmitGetImpl), so the store carries the full barrier, as a compiled volatile store does (EmitSetImpl).
+                // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
             catch (Exception e) when (e is not global::java.lang.Throwable)
@@ -3593,8 +3599,9 @@ namespace IKVM.Java.Externs.sun.misc
                         break;
                 }
                 // StoreLoad: a Java volatile store must not pass a later volatile load. Volatile.Write and `volatile. stind`
-                // are release stores only; until 2026-11-16 the fence IKVM puts in front of every volatile READ supplied it,
-                // and mono's wasm JIT can now drop that fence (MONO_WASM_JIT_VOLATILE_LOAD). Cold: <= 0.01% of a 26.2 tick.
+                // are release stores only, and a volatile read is an acquire load with no fence (RuntimeSimpleJavaField
+                // .EmitGetImpl), so the store carries the full barrier, as a compiled volatile store does (EmitSetImpl).
+                // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
             catch (Exception e) when (e is not global::java.lang.Throwable)
@@ -3662,8 +3669,9 @@ namespace IKVM.Java.Externs.sun.misc
                         break;
                 }
                 // StoreLoad: a Java volatile store must not pass a later volatile load. Volatile.Write and `volatile. stind`
-                // are release stores only; until 2026-11-16 the fence IKVM puts in front of every volatile READ supplied it,
-                // and mono's wasm JIT can now drop that fence (MONO_WASM_JIT_VOLATILE_LOAD). Cold: <= 0.01% of a 26.2 tick.
+                // are release stores only, and a volatile read is an acquire load with no fence (RuntimeSimpleJavaField
+                // .EmitGetImpl), so the store carries the full barrier, as a compiled volatile store does (EmitSetImpl).
+                // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
             catch (Exception e) when (e is not global::java.lang.Throwable)
@@ -3732,8 +3740,9 @@ namespace IKVM.Java.Externs.sun.misc
                         break;
                 }
                 // StoreLoad: a Java volatile store must not pass a later volatile load. Volatile.Write and `volatile. stind`
-                // are release stores only; until 2026-11-16 the fence IKVM puts in front of every volatile READ supplied it,
-                // and mono's wasm JIT can now drop that fence (MONO_WASM_JIT_VOLATILE_LOAD). Cold: <= 0.01% of a 26.2 tick.
+                // are release stores only, and a volatile read is an acquire load with no fence (RuntimeSimpleJavaField
+                // .EmitGetImpl), so the store carries the full barrier, as a compiled volatile store does (EmitSetImpl).
+                // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
             catch (Exception e) when (e is not global::java.lang.Throwable)
@@ -3802,8 +3811,9 @@ namespace IKVM.Java.Externs.sun.misc
                         break;
                 }
                 // StoreLoad: a Java volatile store must not pass a later volatile load. Volatile.Write and `volatile. stind`
-                // are release stores only; until 2026-11-16 the fence IKVM puts in front of every volatile READ supplied it,
-                // and mono's wasm JIT can now drop that fence (MONO_WASM_JIT_VOLATILE_LOAD). Cold: <= 0.01% of a 26.2 tick.
+                // are release stores only, and a volatile read is an acquire load with no fence (RuntimeSimpleJavaField
+                // .EmitGetImpl), so the store carries the full barrier, as a compiled volatile store does (EmitSetImpl).
+                // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
             catch (Exception e) when (e is not global::java.lang.Throwable)

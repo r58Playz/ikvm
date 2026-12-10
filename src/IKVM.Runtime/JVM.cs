@@ -423,7 +423,8 @@ namespace IKVM.Runtime
         internal static readonly bool RecordUnloadable = SafeGetEnvironmentVariable("IKVM_RECORD_UNLOADABLE") != "0";
 
         // wasm fork (IKVM_MH_INIT_DONE, 2026-11-17): Unsafe.shouldBeInitialized answers false once the class's static
-        // initializer has FINISHED (mono's vtable->initialized, LibIkvm.TypeInitialized), where it answered
+        // initializer has FINISHED (ClassInitTracker, which each initializer reports to; until 2026-12-09 mono's
+        // vtable->initialized through LibIkvm, which only the wasm fork's runtime answered), where it answered
         // HasStaticInitializer -- a fixed property, so DirectMethodHandle.checkInitialized never succeeded, updateForm never
         // dropped the invokeStaticInit barrier, and every static call through a method handle on a class with a <clinit>
         // ran ensureClassInitialized -> Finish -> RunClassInit -> RunClassConstructor (3.4% of a 26.2 world-generation

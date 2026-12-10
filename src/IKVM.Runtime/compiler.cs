@@ -417,21 +417,37 @@ namespace IKVM.Runtime
         {
             private readonly CodeEmitterLabel stub;
             private readonly CodeEmitterLocal local;
+            private readonly Action<CodeEmitter> beforeRet;
 
-            internal ReturnCookie(CodeEmitterLabel stub, CodeEmitterLocal local)
+            internal ReturnCookie(CodeEmitterLabel stub, CodeEmitterLocal local, Action<CodeEmitter> beforeRet)
             {
                 this.stub = stub;
                 this.local = local;
+                this.beforeRet = beforeRet;
             }
 
             internal void EmitRet(CodeEmitter ilgen)
             {
                 ilgen.MarkLabel(stub);
+                beforeRet?.Invoke(ilgen);
                 if (local != null)
                 {
                     ilgen.Emit(OpCodes.Ldloc, local);
                 }
                 ilgen.Emit(OpCodes.Ret);
+            }
+        }
+
+        /// <summary>
+        /// At each normal return of a class initializer: report that it finished (ByteCodeHelper.ClassInitDone, keyed by
+        /// the Java class's own type wherever the initializer's IL lives). Nothing for any other method.
+        /// </summary>
+        void EmitClassInitDone(CodeEmitter ilgen)
+        {
+            if (m.IsClassInitializer)
+            {
+                ilgen.Emit(OpCodes.Ldtoken, clazz.TypeAsTBD);
+                ilgen.Emit(OpCodes.Call, finish.Context.ByteCodeHelperMethods.ClassInitDone);
             }
         }
 
@@ -2024,7 +2040,7 @@ namespace IKVM.Runtime
 
                                 var label = ilGenerator.DefineLabel();
                                 ilGenerator.EmitLeave(label);
-                                block.AddExitHack(new ReturnCookie(label, local));
+                                block.AddExitHack(new ReturnCookie(label, local, m.IsClassInitializer ? EmitClassInitDone : null));
                             }
                             else
                             {
@@ -2059,6 +2075,7 @@ namespace IKVM.Runtime
                                     if (stackHeight != 0 || x64hack)
                                         ilGenerator.EmitClearStack();
 
+                                    EmitClassInitDone(ilGenerator);
                                     ilGenerator.Emit(OpCodes.Ret);
                                 }
                                 else
