@@ -7,7 +7,6 @@
         <OutputType>Exe</OutputType>
         <TargetFrameworks>net472;net6.0;net8.0</TargetFrameworks>
         <RuntimeIdentifiers>$(_SupportedImageBinRuntimes)</RuntimeIdentifiers>
-        <SelfContained>true</SelfContained>
         <RootNamespace>ikvm.tools.java</RootNamespace>
         <ApplicationManifest>app.manifest</ApplicationManifest>
     </PropertyGroup>
