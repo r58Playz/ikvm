@@ -412,6 +412,14 @@ namespace IKVM.Runtime
         // decided when the site is compiled. Default 3; "0" is the A/B.
         internal static readonly int UnsafeFast = ParseInt(SafeGetEnvironmentVariable("IKVM_UNSAFE_FAST"), 3);
 
+        // wasm fork (IKVM_MATH_INTRINSICS, 2026-12-17): the runtime compiler sends a call site of java.lang.Math /
+        // StrictMath floor and ceil to System.Math.Floor / Ceiling (bit 1), and one of Integer / Long numberOfTrailingZeros,
+        // numberOfLeadingZeros and bitCount to System.Numerics.BitOperations (bit 2); intrinsics.cs. Same results, edge
+        // values included; the mono wasm JIT lowers each to one instruction where the Java methods were calls (JDK 25's
+        // StrictMath.floor is FdLibm's bit-twiddling floorOrCeil, ~339 k calls a chunk on mcgen). Decided when the site is
+        // compiled. Default 3; "0" is the A/B.
+        internal static readonly int MathIntrinsics = ParseInt(SafeGetEnvironmentVariable("IKVM_MATH_INTRINSICS"), 3);
+
         // wasm fork (IKVM_RECORD_UNLOADABLE, 2026-11-17): a record's ObjectMethods.bootstrap site (javac's toString /
         // hashCode / equals) is compiled inline (compiler.ObjectMethods.cs) even when a component's type is still unloadable
         // -- under lazy class loading, any component class not yet loaded when the record links. Declining it ran the JDK's

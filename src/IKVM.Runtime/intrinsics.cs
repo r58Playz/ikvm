@@ -102,6 +102,16 @@ namespace IKVM.Runtime
             intrinsics.Add(new IntrinsicKey("java.lang.Math", "min", "(FF)F"), Math_min_float);
             intrinsics.Add(new IntrinsicKey("java.lang.Math", "sqrt", "(D)D"), Math_sqrt);
             intrinsics.Add(new IntrinsicKey("java.lang.StrictMath", "sqrt", "(D)D"), Math_sqrt);
+            intrinsics.Add(new IntrinsicKey("java.lang.Math", "floor", "(D)D"), Math_floor);
+            intrinsics.Add(new IntrinsicKey("java.lang.StrictMath", "floor", "(D)D"), Math_floor);
+            intrinsics.Add(new IntrinsicKey("java.lang.Math", "ceil", "(D)D"), Math_ceil);
+            intrinsics.Add(new IntrinsicKey("java.lang.StrictMath", "ceil", "(D)D"), Math_ceil);
+            intrinsics.Add(new IntrinsicKey("java.lang.Integer", "numberOfTrailingZeros", "(I)I"), Integer_numberOfTrailingZeros);
+            intrinsics.Add(new IntrinsicKey("java.lang.Long", "numberOfTrailingZeros", "(J)I"), Long_numberOfTrailingZeros);
+            intrinsics.Add(new IntrinsicKey("java.lang.Integer", "numberOfLeadingZeros", "(I)I"), Integer_numberOfLeadingZeros);
+            intrinsics.Add(new IntrinsicKey("java.lang.Long", "numberOfLeadingZeros", "(J)I"), Long_numberOfLeadingZeros);
+            intrinsics.Add(new IntrinsicKey("java.lang.Integer", "bitCount", "(I)I"), Integer_bitCount);
+            intrinsics.Add(new IntrinsicKey("java.lang.Long", "bitCount", "(J)I"), Long_bitCount);
             intrinsics.Add(new IntrinsicKey("java.lang.System", "identityHashCode", "(Ljava.lang.Object;)I"), System_identityHashCode);
             intrinsics.Add(new IntrinsicKey("java.lang.System", "arraycopy", "(Ljava.lang.Object;ILjava.lang.Object;II)V"), System_arraycopy);
             intrinsics.Add(new IntrinsicKey("java.util.concurrent.atomic.AtomicReferenceFieldUpdater", "newUpdater", "(Ljava.lang.Class;Ljava.lang.Class;Ljava.lang.String;)Ljava.util.concurrent.atomic.AtomicReferenceFieldUpdater;"), AtomicReferenceFieldUpdater_newUpdater);
@@ -607,6 +617,44 @@ namespace IKVM.Runtime
             eic.Emitter.Emit(OpCodes.Call, m);
             return true;
         }
+
+        // A static call to a core-library method taking one argument of the given type, or false if there is none (net472
+        // has no BitOperations). Runtime compiler only, and only while JVM.MathIntrinsics (IKVM_MATH_INTRINSICS) has
+        // <paramref name="bit"/>: 1 for floor / ceil, 2 for the bit counts.
+        static bool EmitCoreCall(EmitIntrinsicContext eic, int bit, string typeName, string name, Type operand)
+        {
+#if IMPORTER || EXPORTER
+            return false;
+#else
+            if ((JVM.MathIntrinsics & bit) == 0)
+                return false;
+            var t = eic.Method.DeclaringType.Context.Resolver.ResolveCoreType(typeName);
+            var m = t?.AsReflection().GetMethod(name, new[] { operand });
+            if (m == null)
+                return false;
+            eic.Emitter.Emit(OpCodes.Call, m);
+            return true;
+#endif
+        }
+
+        // java.lang.Math/StrictMath.floor and ceil -> System.Math.Floor / Ceiling, which the runtime lowers to one
+        // f64.floor / f64.ceil. Both are IEEE 754 roundToIntegral toward -inf / +inf, exact, so the bits are Java's: NaN,
+        // +-0.0, +-inf and integral values come back unchanged, and ceil(-0.5) is -0.0 on both. JDK 25's StrictMath.floor
+        // and ceil are FdLibm's floorOrCeil, a bit-manipulating Java method (and Math.floor calls StrictMath.floor).
+        static bool Math_floor(EmitIntrinsicContext eic) => EmitCoreCall(eic, 1, typeof(System.Math).FullName, "Floor", eic.Method.DeclaringType.Context.Types.Double);
+        static bool Math_ceil(EmitIntrinsicContext eic) => EmitCoreCall(eic, 1, typeof(System.Math).FullName, "Ceiling", eic.Method.DeclaringType.Context.Types.Double);
+
+        // java.lang.Integer/Long.numberOfTrailingZeros, numberOfLeadingZeros and bitCount -> System.Numerics.BitOperations,
+        // which the runtime lowers to i32/i64 ctz, clz and popcnt. Same results, 0 included: TrailingZeroCount(0) and
+        // LeadingZeroCount(0u) are 32 (64 for the long forms), as Java's. LeadingZeroCount and PopCount take the unsigned
+        // type, the same stack value. Rint is left out: the runtime lowers Math.Round(double) only for a constant.
+        const string BitOperations = "System.Numerics.BitOperations";
+        static bool Integer_numberOfTrailingZeros(EmitIntrinsicContext eic) => EmitCoreCall(eic, 2, BitOperations, "TrailingZeroCount", eic.Method.DeclaringType.Context.Types.Int32);
+        static bool Long_numberOfTrailingZeros(EmitIntrinsicContext eic) => EmitCoreCall(eic, 2, BitOperations, "TrailingZeroCount", eic.Method.DeclaringType.Context.Types.Int64);
+        static bool Integer_numberOfLeadingZeros(EmitIntrinsicContext eic) => EmitCoreCall(eic, 2, BitOperations, "LeadingZeroCount", eic.Method.DeclaringType.Context.Types.UInt32);
+        static bool Long_numberOfLeadingZeros(EmitIntrinsicContext eic) => EmitCoreCall(eic, 2, BitOperations, "LeadingZeroCount", eic.Method.DeclaringType.Context.Types.UInt64);
+        static bool Integer_bitCount(EmitIntrinsicContext eic) => EmitCoreCall(eic, 2, BitOperations, "PopCount", eic.Method.DeclaringType.Context.Types.UInt32);
+        static bool Long_bitCount(EmitIntrinsicContext eic) => EmitCoreCall(eic, 2, BitOperations, "PopCount", eic.Method.DeclaringType.Context.Types.UInt64);
 
         // java.lang.System.identityHashCode -> System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode, which the native
         // System.identityHashCode extern (Externs/java/lang/System.cs) calls anyway: the JIT inlines its lock-word read
