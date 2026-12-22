@@ -34,7 +34,8 @@ namespace IKVM.Runtime
 
         // [IKVM classimage] at the title: classes defined from an image; names an image does not have; classes translated since
         // their loader changes them or one they refer to; bytes that differ though the loader did not say so, and those of them
-        // whose referrers were in use already; types declared; classes loaded because Java asked for a declared type's Class
+        // whose referrers were in use already; types declared; classes loaded because Java asked for a declared type's Class;
+        // classes defined on the loader's word, without their bytes
         internal static int Defined;
         internal static int Missing;
         internal static int Excluded;
@@ -42,6 +43,7 @@ namespace IKVM.Runtime
         internal static int Conflicts;
         internal static int Declared;
         internal static int LoadedForClass;
+        internal static int Trusted;
 
         readonly RuntimeContext context;
         readonly RuntimeAssemblyClassLoader types;
@@ -170,7 +172,8 @@ namespace IKVM.Runtime
         }
 
         /// <summary>
-        /// The image's type for a class the loader is defining, if it was compiled from exactly these bytes.
+        /// The image's type for a class the loader is defining, if it was compiled from exactly these bytes. No bytes at all are the
+        /// loader's word that they would be (<see cref="ClassImages"/>).
         /// </summary>
         internal RuntimeManagedByteCodeJavaType Find(string name, byte[] bytes)
         {
@@ -188,14 +191,47 @@ namespace IKVM.Runtime
                 return null;
             }
 
-            if (hash != ClassImageIndex.Hash(bytes))
+            if (bytes.Length == 0)
+                Interlocked.Increment(ref Trusted);
+            else if (hash != ClassImageIndex.Hash(bytes))
             {
                 NoteDifferent(name);
                 return null;
             }
 
-            return types.FindJavaType(name) is { } type ? GetJavaType(type) : null;
+            return FindType(name);
         }
+
+        /// <summary>
+        /// Whether the image has a class of that name, if perhaps not one for the loader.
+        /// </summary>
+        internal bool Contains(string name) => ClassImageIndex.TryGet(Table, name, out _);
+
+        /// <summary>
+        /// Whether the loader could define the class as the image's.
+        /// </summary>
+        internal bool Has(string name)
+        {
+            if (ClassImageIndex.TryGet(Table, name, out _) == false)
+                return false;
+
+            var key = ClassImageIndex.Key(name);
+            Settle([key]);
+            return (excluded is not { } set || set.Contains(key) == false) && FindType(name) != null;
+        }
+
+        RuntimeManagedByteCodeJavaType FindType(string name)
+        {
+            if (types.FindJavaType(name) is { } type)
+                return GetJavaType(type);
+
+            // the file is not what its table says
+            if (Interlocked.Exchange(ref damaged, 1) == 0)
+                context.ClassLoaderFactory.GetBootstrapClassLoader().Diagnostics.GenericRuntimeError($"Class image {File.Name} does not have {name}, though its table does. Its classes are translated where it does not have them.");
+            return null;
+        }
+
+        int damaged;
 
         /// <summary>
         /// The loader defines a class of other bytes and had not said it would (ClassImagePolicy.changedClasses). The classes

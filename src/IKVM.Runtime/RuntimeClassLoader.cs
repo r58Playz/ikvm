@@ -414,7 +414,7 @@ namespace IKVM.Runtime
 
         /// <summary>
         /// Defines a class from the image its loader names for it (ikvm.lang.ClassImagePolicy), if the image has the class
-        /// and was compiled from the same bytes. Returns null when it has to be translated.
+        /// and was compiled from the same bytes, or the loader says so by giving none. Returns null when it has to be translated.
         /// </summary>
         internal RuntimeJavaType TryDefineFromImage(string name, byte[] bytes, ProtectionDomain protectionDomain)
         {
@@ -426,7 +426,7 @@ namespace IKVM.Runtime
             var javaType = image?.Find(name, bytes);
             if (javaType == null)
             {
-                if (ClassImage.PrintTranslated)
+                if (ClassImage.PrintTranslated && bytes.Length != 0)
                     ClassImage.Print(name, bytes, javaClassLoader, location);
                 return null;
             }
@@ -453,6 +453,22 @@ namespace IKVM.Runtime
                 Interlocked.Increment(ref ClassImage.Defined);
                 return javaType;
             });
+        }
+
+        /// <summary>
+        /// Whether this loader could define the class as that of the given image.
+        /// </summary>
+        internal bool CanDefineFromImage(string image, string name)
+        {
+            return javaClassLoader is ikvm.lang.ClassImagePolicy policy && GetImage(policy, image) is { } found && found.Has(name);
+        }
+
+        /// <summary>
+        /// Whether the given image has a class of that name, whether this loader can use it or not.
+        /// </summary>
+        internal bool IsInImage(string image, string name)
+        {
+            return javaClassLoader is ikvm.lang.ClassImagePolicy policy && GetImage(policy, image) is { } found && found.Contains(name);
         }
 
         /// <summary>

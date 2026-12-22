@@ -12,6 +12,10 @@ import java.net.URL;
  * loader's as ever: it finds the bytes, transforms them and calls defineClass, and a class whose
  * bytes differ from the image's is translated as usual.
  *
+ * A loader that knows by other means that the bytes would be the same can do without them: it passes
+ * defineClass an empty array, once IKVM.Runtime.ClassImages.CanDefine has said that the image has the
+ * class.
+ *
  * An image belongs to one class loader, whose classes its types are. Compiled classes refer to each
  * other directly, so a loader that changes some of an image's classes must say which
  * (changedClasses): those and the classes that refer to them are translated.
