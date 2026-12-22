@@ -241,6 +241,24 @@ namespace IKVM.Runtime
                 image.EnsureDefined(this);
         }
 
+        internal override java.lang.Class FrameClassObject
+        {
+            get
+            {
+#if !FIRST_PASS
+                if (image != null && defined == false)
+                {
+                    // not kept in this type: the next to ask for its class object loads it, and gets this one
+                    var clazz = GetClassLiteral(type);
+                    clazz.typeWrapper = this;
+                    return clazz;
+                }
+#endif
+
+                return ClassObject;
+            }
+        }
+
 #else
 
         internal override RuntimeClassLoader ClassLoader => Context.AssemblyClassLoaderFactory.FromAssembly(type.Assembly);

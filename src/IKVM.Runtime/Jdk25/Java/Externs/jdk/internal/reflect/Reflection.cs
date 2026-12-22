@@ -53,7 +53,7 @@ namespace IKVM.Java.Externs.jdk.@internal.reflect
                     continue;
 
                 if (--realFramesToSkip == 0)
-                    return JVM.Context.ClassLoaderFactory.GetJavaTypeFromType(method.DeclaringType).ClassObject;
+                    return JVM.Context.ClassLoaderFactory.GetJavaTypeFromType(method.DeclaringType).FrameClassObject;
             }
 
             return null;

@@ -301,6 +301,13 @@ namespace IKVM.Runtime
             }
         }
 
+        /// <summary>
+        /// The class of a stack frame. Its code runs, so a walk that finds it does not load it: for a type of a class image
+        /// that its loader has not defined, <see cref="ClassObject"/> would run Java's loadClass in the middle of whatever
+        /// walked the stack. Mixin logs while it transforms a class, and the logger walks the stack.
+        /// </summary>
+        internal virtual java.lang.Class FrameClassObject => ClassObject;
+
 #if !FIRST_PASS
 
         private java.lang.Class GetPrimitiveClass()
@@ -383,14 +390,7 @@ namespace IKVM.Runtime
                     else
                     {
                         Type type = GetClassLiteralType();
-                        if (IsForbiddenTypeParameterType(type))
-                        {
-                            clazz = new java.lang.Class(type);
-                        }
-                        else
-                        {
-                            clazz = (java.lang.Class)typeof(ClassLiteral<>).MakeGenericType(type).GetProperty("Value").GetGetMethod().Invoke(null, Array.Empty<object>());
-                        }
+                        clazz = IsForbiddenTypeParameterType(type) ? new java.lang.Class(type) : GetClassLiteral(type);
                     }
                     clazz.typeWrapper = this;
 
@@ -400,6 +400,18 @@ namespace IKVM.Runtime
                 }
             }
         }
+
+#if !FIRST_PASS
+
+        /// <summary>
+        /// The class object of a type whose class literals are ClassLiteral's: there is one, whoever asks first.
+        /// </summary>
+        protected static java.lang.Class GetClassLiteral(Type type)
+        {
+            return (java.lang.Class)typeof(ClassLiteral<>).MakeGenericType(type).GetProperty("Value").GetGetMethod().Invoke(null, Array.Empty<object>());
+        }
+
+#endif
 
 #if __MonoCS__
 		// MONOBUG this method is to work around an mcs bug

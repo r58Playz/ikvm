@@ -172,12 +172,12 @@ namespace IKVM.Java.Externs.java.lang
                 info.flags |= flags;
                 if ((mode & CLASS_INFO_ONLY) != 0)
                 {
-                    info.classOrMemberName = frame.Type.ClassObject;
+                    info.classOrMemberName = frame.Type.FrameClassObject;
                 }
                 else
                 {
                     var rmn = new global::java.lang.invoke.ResolvedMethodName();
-                    resolvedMethodNameHolder.SetValue(rmn, frame.Type.ClassObject);
+                    resolvedMethodNameHolder.SetValue(rmn, frame.Type.FrameClassObject);
                     info.classOrMemberName = rmn;
                     stackFrameInfoBci.SetValue(info, 0);
                     frameInfos.AddOrUpdate(info, frame);
@@ -329,7 +329,7 @@ namespace IKVM.Java.Externs.java.lang
             throw new NotImplementedException();
 #else
             var frame = StackWalk.GetFrame(sfi) ?? throw new global::java.lang.InternalError("stack frame not filled in by the stack walk");
-            declaringClassObject.SetValue(element, frame.Type.ClassObject);
+            declaringClassObject.SetValue(element, frame.Type.FrameClassObject);
             declaringClass.SetValue(element, frame.Type.Name);
             methodName.SetValue(element, frame.Name);
             fileName.SetValue(element, frame.FileName);
