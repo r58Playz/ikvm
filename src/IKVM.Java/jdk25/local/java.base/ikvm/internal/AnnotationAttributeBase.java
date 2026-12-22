@@ -219,7 +219,16 @@ public abstract class AnnotationAttributeBase
     }
 
     @ikvm.lang.Internal
-    public final synchronized void freeze()
+    public final void freeze()
+    {
+        freeze(annotationType.getClassLoader());
+    }
+
+    /**
+     * The class and enum values are found through the loader of the class that has the annotation, where it is known.
+     */
+    @ikvm.lang.Internal
+    public final synchronized void freeze(ClassLoader loader)
     {
         if(!frozen)
         {
@@ -236,7 +245,7 @@ public abstract class AnnotationAttributeBase
             {
                 // TODO consider checking that the type matches
                 // (or better yet (?), remove the first two redundant elements from the array)
-                decodeValues(values, annotationType, annotationType.getClassLoader(), unescapeInvalidSurrogates(definition));
+                decodeValues(values, annotationType, loader, unescapeInvalidSurrogates(definition));
                 definition = null;
             }
         }

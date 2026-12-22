@@ -334,6 +334,21 @@ namespace IKVM.Runtime
                 return null;
             }
 
+            /// <summary>
+            /// The type compiled from the class of the given name, or null.
+            /// </summary>
+            internal Type FindJavaType(string name)
+            {
+                for (int i = 0; i < modules.Length; i++)
+                {
+                    // check the name to make sure that the canonical name was used
+                    if (isJavaModule[i] && GetJavaType(modules[i], name) is { } type && RuntimeManagedByteCodeJavaType.GetName(loader.Context, type) == name)
+                        return type;
+                }
+
+                return null;
+            }
+
             internal RuntimeJavaType DoLoad(string name)
             {
                 for (int i = 0; i < modules.Length; i++)
@@ -694,6 +709,21 @@ namespace IKVM.Runtime
         {
             return GetLoader(type.Assembly).GetTypeNameAndType(type, out isJavaType);
         }
+
+#if !IMPORTER && !EXPORTER && !FIRST_PASS
+
+        /// <summary>
+        /// The type compiled from the class of the given name, without making it a class of this loader
+        /// (<see cref="ClassImage"/>).
+        /// </summary>
+        internal Type FindJavaType(string name) => assemblyLoader.FindJavaType(name);
+
+        /// <summary>
+        /// The name of the class a type was compiled from, or null for one that is not a class to Java.
+        /// </summary>
+        internal string GetJavaTypeName(Type type) => GetTypeNameAndType(type, out var isJavaType) is { } name && isJavaType ? name : null;
+
+#endif
 
         AssemblyLoader TryGetLoaderByIndex(int index)
         {
@@ -1254,6 +1284,10 @@ namespace IKVM.Runtime
             {
                 return false;
             }
+
+            if (ccl.SharesLoaderWith(this))
+                return true;
+
             otherName = ccl.GetAssemblyName();
 #else
             RuntimeAssemblyClassLoader acl = other as RuntimeAssemblyClassLoader;
@@ -1271,6 +1305,7 @@ namespace IKVM.Runtime
             LazyInitExports();
 
             lock (this)
+            {
                 delegates = ArrayUtil.Concat(delegates, acl);
 #if !IMPORTER && !FIRST_PASS && !EXPORTER
                 linkMisses.Clear();
@@ -1310,6 +1345,8 @@ namespace IKVM.Runtime
 
             return tw;
         }
+
+#endif
 
 #if !IMPORTER && !EXPORTER
 

@@ -348,8 +348,18 @@ namespace IKVM.Runtime
         }
 #endif
 
+        /// <summary>
+        /// Loads the class of a type of a class image that its loader has not defined (<see cref="ClassImage"/>); any other
+        /// type's is loaded.
+        /// </summary>
+        internal virtual void EnsureDefined()
+        {
+        }
+
         private void LazyInitClass()
         {
+            EnsureDefined();
+
             lock (this)
             {
                 if (classObject == null)
@@ -511,7 +521,10 @@ namespace IKVM.Runtime
             if (type == typeof(void) || type.IsPrimitive || JVM.Context.ClassLoaderFactory.IsRemappedType(type))
                 tw = JVM.Context.ManagedJavaTypeFactory.GetJavaTypeFromManagedType(type);
             else
+            {
                 tw = JVM.Context.ClassLoaderFactory.GetJavaTypeFromType(type);
+                tw.EnsureDefined();
+            }
 
             clazz.typeWrapper = tw;
             return tw;
@@ -1201,6 +1214,9 @@ namespace IKVM.Runtime
                     // (during compilation we have multiple CompilerClassLoader instances to represent the single shared runtime class loader)
                     return ccl.IsEquivalentTo(wrapper.ClassLoader);
                 }
+
+                if (wrapper.ClassLoader is ImportClassLoader image && image.SharesLoaderWith(ClassLoader))
+                    return true;
 #endif
                 return ClassLoader == wrapper.ClassLoader;
             }

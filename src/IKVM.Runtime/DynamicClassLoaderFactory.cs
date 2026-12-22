@@ -135,6 +135,14 @@ namespace IKVM.Runtime
                 }
             }
 
+#if NETCOREAPP && !FIRST_PASS
+            // CoreCLR resolves what a dynamic assembly refers to by name, in the load context the assembly is of. The types a loader has
+            // from its class images are of its own (ClassImage), so what it emits is too. Mono refers to the types themselves.
+            if (RuntimeUtil.IsMono == false && loader.GetImageLoadContext() is { } imageContext)
+                using (imageContext.EnterContextualReflection())
+                    return new DynamicClassLoader(context, loader.Diagnostics, DynamicClassLoader.CreateModuleBuilder(context), false);
+#endif
+
             return instance ??= new DynamicClassLoader(context, loader.Diagnostics, DynamicClassLoader.CreateModuleBuilder(context), false);
 #endif
         }

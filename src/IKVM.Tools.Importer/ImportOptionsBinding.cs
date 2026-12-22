@@ -203,6 +203,9 @@ namespace IKVM.Tools.Importer
             if (context.ParseResult.GetValueForOption(command.NoJarStubsOption) is true)
                 options.NoJarStubs = true;
 
+            if (context.ParseResult.GetValueForOption(command.ClassImageOption) is true)
+                options.ClassImage = true;
+
             if (context.ParseResult.GetValueForOption(command.WarningLevel4Option) is true)
                 options.WarningLevel4Option = true;
 

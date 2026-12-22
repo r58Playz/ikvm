@@ -238,6 +238,12 @@ namespace IKVM.Runtime
 
         protected static object QualifyClassNames(RuntimeClassLoader loader, object annotation)
         {
+#if IMPORTER
+            // the classes of a class image are its loader's, which finds others by their Java names; the assembly is known to no other
+            if (loader is IKVM.Tools.Importer.ImportClassLoader { IsClassImage: true })
+                return annotation;
+#endif
+
             bool copy = false;
             object[] def = (object[])annotation;
             for (int i = 3; i < def.Length; i += 2)

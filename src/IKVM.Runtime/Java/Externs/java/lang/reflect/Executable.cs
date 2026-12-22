@@ -84,7 +84,7 @@ namespace IKVM.Java.Externs.java.lang.reflect
                     var a = obj as global::java.lang.annotation.Annotation;
                     if (a != null)
                     {
-                        list.Add(IKVM.Java.Externs.java.lang.Class.FreezeOrWrapAttribute(a));
+                        list.Add(IKVM.Java.Externs.java.lang.Class.FreezeOrWrapAttribute(mw.DeclaringType.ClassLoader, a));
                     }
                     else if (obj is IKVM.Attributes.DynamicAnnotationAttribute)
                     {

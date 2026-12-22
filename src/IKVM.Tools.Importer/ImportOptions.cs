@@ -224,6 +224,8 @@ namespace IKVM.Tools.Importer
 
         public bool NoJarStubs { get; set; } = false;
 
+        public bool ClassImage { get; set; } = false;
+
         /// <summary>
         /// Path to the IKVM.Runtime assembly.
         /// </summary>

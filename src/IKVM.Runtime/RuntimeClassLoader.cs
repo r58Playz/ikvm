@@ -407,7 +407,192 @@ namespace IKVM.Runtime
             return def;
         }
 
+#if !IMPORTER && !FIRST_PASS
+
+        readonly System.Collections.Concurrent.ConcurrentDictionary<string, ClassImage> images = new(1, 4);
+        readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string[] Changed, RuntimeClassLoader Loader)> imageAnswers = new(1, 4);
+
+        /// <summary>
+        /// Defines a class from the image its loader names for it (ikvm.lang.ClassImagePolicy), if the image has the class
+        /// and was compiled from the same bytes. Returns null when it has to be translated.
+        /// </summary>
+        internal RuntimeJavaType TryDefineFromImage(string name, byte[] bytes, ProtectionDomain protectionDomain)
+        {
+            if (name == null || javaClassLoader is not ikvm.lang.ClassImagePolicy policy)
+                return null;
+
+            var location = protectionDomain?.getCodeSource()?.getLocation();
+            var image = GetImage(policy, policy.imageFor(name, location));
+            var javaType = image?.Find(name, bytes);
+            if (javaType == null)
+            {
+                if (ClassImage.PrintTranslated)
+                    ClassImage.Print(name, bytes, javaClassLoader, location);
+                return null;
+            }
+
+            CheckProhibitedPackage(name);
+            return DefineClassCritical(name, () =>
+            {
+                // a class's superclass and superinterfaces are loaded before it is defined
+                javaType.BaseTypeWrapper?.EnsureDefined();
+                foreach (var iface in javaType.Interfaces)
+                    iface.EnsureDefined();
+
+                lock (types)
+                {
+                    if (types[name] != null)
+                        throw new LinkageError("duplicate class definition: " + name);
+
+                    types[name] = javaType;
+                }
+
+                javaType.SetDefined();
+                javaType.ClassObject.pd = protectionDomain;
+                PublishDefinedClass(javaType);
+                Interlocked.Increment(ref ClassImage.Defined);
+                return javaType;
+            });
+        }
+
+        /// <summary>
+        /// The image of the given name, loaded for this loader when it is first asked for; null if there is none it can use.
+        /// </summary>
+        ClassImage GetImage(ikvm.lang.ClassImagePolicy policy, string name)
+        {
+            if (name == null)
+                return null;
+            if (images.TryGetValue(name, out var image))
+                return image;
+
+            try
+            {
+                if (ClassImageFile.Open(policy, name) is { } file)
+                {
+                    AskAboutImage(file);
+                    if (imageAnswers[name].Loader == this)
+                        return LoadImage(file);
+                }
+            }
+            catch (Exception e)
+            {
+                Diagnostics.GenericRuntimeError($"Class image {name} is not used: {e.Message}");
+            }
+
+            return images.GetOrAdd(name, (ClassImage)null);
+        }
+
+        /// <summary>
+        /// Asks the loader's policy about an image and those it was compiled against: the classes it changes, and whose the
+        /// image is. The answers are kept, as they are needed where the policy cannot be called.
+        /// </summary>
+        void AskAboutImage(ClassImageFile image)
+        {
+            var policy = (ikvm.lang.ClassImagePolicy)javaClassLoader;
+            foreach (var file in image.WithReferences())
+            {
+                if (imageAnswers.ContainsKey(file.Name))
+                    continue;
+
+                var owner = policy.imageLoader(file.Name) is { } from ? Context.ClassLoaderFactory.GetClassLoaderWrapper(from) : this;
+                if (owner != this && owner.javaClassLoader is ikvm.lang.ClassImagePolicy)
+                    owner.AskAboutImage(file);
+                imageAnswers[file.Name] = (policy.changedClasses(file.Name), owner);
+            }
+        }
+
+        /// <summary>
+        /// What the loader's policy said about an image, or one another was compiled against.
+        /// </summary>
+        internal (string[] Changed, RuntimeClassLoader Loader) GetImageAnswers(string image) => imageAnswers.TryGetValue(image, out var answers) ? answers : (null, this);
+
+        /// <summary>
+        /// Loads the assembly of an image for this loader, if it has not. Runs no Java code. Returns null where an assembly can
+        /// be loaded only once and another loader has it.
+        /// </summary>
+        internal ClassImage LoadImage(ClassImageFile file)
+        {
+            if (images.TryGetValue(file.Name, out var image))
+                return image;
+
+            lock (images)
+            {
+                if (images.TryGetValue(file.Name, out image))
+                    return image;
+
+#if NETCOREAPP
+                image = new ClassImage(file, this, GetImageLoadContext().LoadFromAssemblyPath(file.Path));
+#else
+                var assembly = Assembly.LoadFrom(file.Path);
+                if (ClassImage.FromAssembly(assembly) == null)
+                    image = new ClassImage(file, this, assembly);
+#endif
+                return images[file.Name] = image;
+            }
+        }
+
+#if NETCOREAPP
+
+        ImageLoadContext imageContext;
+
+        /// <summary>
+        /// The load context of this loader's class images, or null if it can have none.
+        /// </summary>
+        internal AssemblyLoadContext GetImageLoadContext()
+        {
+            if (javaClassLoader is not ikvm.lang.ClassImagePolicy)
+                return null;
+
+            lock (images)
+                return imageContext ??= new(this);
+        }
+
+        /// <summary>
+        /// Where the assemblies of a loader's images are, and which ones their references to other images mean.
+        /// </summary>
+        sealed class ImageLoadContext : AssemblyLoadContext
+        {
+
+            readonly RuntimeClassLoader loader;
+
+            internal ImageLoadContext(RuntimeClassLoader loader) :
+                base($"class images of {loader}")
+            {
+                this.loader = loader;
+            }
+
+            protected override Assembly Load(AssemblyName name)
+            {
+                if (ClassImageFile.Find(name.Name) is { } file)
+                    return loader.GetImageAnswers(name.Name).Loader.LoadImage(file)?.Assembly;
+
+                var host = GetLoadContext(typeof(ClassImage).Assembly);
+                return host == Default ? null : host.LoadFromAssemblyName(name);
+            }
+
+        }
+
+#endif
+
+        /// <summary>
+        /// Adds the keys of the classes this loader has defined or found of which the condition holds.
+        /// </summary>
+        internal void AddClassKeys(HashSet<ulong> keys, Func<RuntimeJavaType, bool> condition)
+        {
+            lock (types)
+                foreach (var kv in types)
+                    if (condition(kv.Value))
+                        keys.Add(ClassImageIndex.Key(kv.Key));
+        }
+
+#endif
+
         RuntimeJavaType DefineClassCritical(ClassFile classFile, ProtectionDomain protectionDomain)
+        {
+            return DefineClassCritical(classFile.Name, () => GetTypeWrapperFactory().DefineClassImpl(types, null, classFile, this, protectionDomain));
+        }
+
+        RuntimeJavaType DefineClassCritical(string name, Func<RuntimeJavaType> define)
         {
             // Cover the entire operation, including publication bookkeeping. Starting the count only after
             // taking `types`, or clearing it before the cleanup lock, leaves precisely the gaps in which the
@@ -418,23 +603,23 @@ namespace IKVM.Runtime
             {
                 lock (types)
                 {
-                    if (types.ContainsKey(classFile.Name))
-                        throw new LinkageError($"duplicate class definition: {classFile.Name}");
+                    if (types.ContainsKey(name))
+                        throw new LinkageError($"duplicate class definition: {name}");
 
                     // mark the type as "loading in progress", so that we can detect circular dependencies.
-                    types.Add(classFile.Name, null);
-                    defineClassInProgress.Add(classFile.Name, Thread.CurrentThread);
+                    types.Add(name, null);
+                    defineClassInProgress.Add(name, Thread.CurrentThread);
                 }
                 ThreadLoadDepth++;
                 try
                 {
-                    var def = GetTypeWrapperFactory().DefineClassImpl(types, null, classFile, this, protectionDomain);
+                    var def = define();
 #if !IMPORTER && !FIRST_PASS
                     var drain = VerifierLoads.CurrentDrain;
                     if (drain != null)
                         Interlocked.Increment(ref LazyBodyStats.VerifyLoadNew);
                     if (JVM.TraceDefine)
-                        Console.Error.WriteLine($"[IKVM define] {classFile.Name} loader={javaClassLoader?.GetType().FullName ?? "<boot>"} tid={Environment.CurrentManagedThreadId} drain={drain?.Name ?? "-"}");
+                        Console.Error.WriteLine($"[IKVM define] {name} loader={javaClassLoader?.GetType().FullName ?? "<boot>"} tid={Environment.CurrentManagedThreadId} drain={drain?.Name ?? "-"}");
 #endif
                     return def;
                 }
@@ -443,13 +628,13 @@ namespace IKVM.Runtime
                     ThreadLoadDepth--;
                     lock (types)
                     {
-                        if (types[classFile.Name] == null)
+                        if (types[name] == null)
                         {
                             // if loading the class fails, we remove the indicator that we're busy loading the class,
                             // because otherwise we get a ClassCircularityError if we try to load the class again.
-                            types.Remove(classFile.Name);
+                            types.Remove(name);
                         }
-                        defineClassInProgress.Remove(classFile.Name);
+                        defineClassInProgress.Remove(name);
                         Monitor.PulseAll(types);
                     }
                 }

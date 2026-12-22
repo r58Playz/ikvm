@@ -404,7 +404,7 @@ namespace IKVM.Java.Externs.java.lang
                 {
                     if (obj is global::java.lang.annotation.Annotation a)
                     {
-                        map.put(a.annotationType(), FreezeOrWrapAttribute(a));
+                        map.put(a.annotationType(), FreezeOrWrapAttribute(loader, a));
                     }
                     else if (obj is IKVM.Attributes.DynamicAnnotationAttribute dynamicAnnotation)
                     {
@@ -421,12 +421,12 @@ namespace IKVM.Java.Externs.java.lang
 
 #if FIRST_PASS == false
 
-        internal static global::java.lang.annotation.Annotation FreezeOrWrapAttribute(global::java.lang.annotation.Annotation ann)
+        internal static global::java.lang.annotation.Annotation FreezeOrWrapAttribute(RuntimeClassLoader loader, global::java.lang.annotation.Annotation ann)
         {
             if (ann is global::ikvm.@internal.AnnotationAttributeBase attr)
             {
                 // freeze to make sure the defaults are set
-                attr.freeze();
+                attr.freeze(loader.GetJavaClassLoader());
                 ann = global::sun.reflect.annotation.AnnotationParser.annotationForMap(attr.annotationType(), attr.getValues());
             }
 

@@ -650,6 +650,8 @@ namespace IKVM.Tools.Importer
                 compilerOptions.codegenoptions |= CodeGenOptions.DisableDynamicBinding | CodeGenOptions.NoRefEmitHelpers;
             }
 
+            compilerOptions.classImage = options.ClassImage;
+
             if (options.NoJarStubs)    // undocumented temporary option to mitigate risk
             {
                 compilerOptions.nojarstubs = true;

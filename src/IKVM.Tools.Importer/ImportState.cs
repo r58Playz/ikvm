@@ -46,6 +46,7 @@ namespace IKVM.Tools.Importer
         internal int classesJar = -1;
         internal int resourcesJar = -1;
         internal bool nojarstubs;
+        internal bool classImage;
         internal FileInfo path;
         internal FileInfo keyfile;
         internal string keycontainer;

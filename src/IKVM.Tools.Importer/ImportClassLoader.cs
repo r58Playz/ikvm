@@ -82,6 +82,7 @@ namespace IKVM.Tools.Importer
         readonly List<RuntimeJavaType> dynamicallyImportedTypes = new List<RuntimeJavaType>();
         readonly List<string> jarList = new List<string>();
         readonly List<string> moduleInfoList = new List<string>();
+        readonly Dictionary<string, ((ulong, ulong), HashSet<string>)> classFiles = new Dictionary<string, ((ulong, ulong), HashSet<string>)>();
         readonly HashSet<string> stubAssemblyNames = new HashSet<string>();
         List<RuntimeJavaType> javaTypes;
         FakeTypes fakeTypes;
@@ -206,6 +207,10 @@ namespace IKVM.Tools.Importer
 
         protected override RuntimeJavaType LoadClassImpl(string name, LoadMode mode)
         {
+            // an image holds the classes its loader defines, whatever another image has under the same name
+            if (state.classImage && classes.ContainsKey(name) && GetTypeWrapperCompilerHook(name) is { } own)
+                return own;
+
             foreach (RuntimeAssemblyClassLoader acl in referencedAssemblies)
             {
                 var tw = acl.DoLoad(name);
@@ -296,11 +301,12 @@ namespace IKVM.Tools.Importer
                 {
                     classes.Remove(name);
 
+                    var data = itemRef.GetData();
                     IKVM.Runtime.ClassFile f;
 
                     try
                     {
-                        f = new IKVM.Runtime.ClassFile(Context, Diagnostics, IKVM.ByteCode.Decoding.ClassFile.Read(itemRef.GetData()), name, ClassFileParseOptions, null);
+                        f = new IKVM.Runtime.ClassFile(Context, Diagnostics, IKVM.ByteCode.Decoding.ClassFile.Read(data), name, ClassFileParseOptions, null);
                     }
                     catch (UnsupportedClassVersionException e)
                     {
@@ -386,6 +392,8 @@ namespace IKVM.Tools.Importer
                     try
                     {
                         var tw = DefineClass(f, null);
+                        if (state.classImage)
+                            classFiles.Add(name, (ClassImageIndex.Hash(data), ClassImageIndex.GetReferences(data)));
 
                         // we successfully created the type, so we don't need to include the class as a resource
                         if (state.nojarstubs)
@@ -459,7 +467,31 @@ namespace IKVM.Tools.Importer
                 }
                 return true;
             }
-            return false;
+            return SharesLoaderWith(other);
+        }
+
+        /// <summary>
+        /// A class image is compiled against others whose classes the same loader defines at run time: a package they have in common is
+        /// one package. The CLR lets the image at their members through <see cref="AddAccessGrants"/>.
+        /// </summary>
+        internal bool SharesLoaderWith(RuntimeClassLoader other)
+        {
+            return state.classImage && other is RuntimeAssemblyClassLoader acl && IsClassImageReference(acl);
+        }
+
+        bool IsClassImageReference(RuntimeAssemblyClassLoader reference)
+        {
+            return reference != Context.ClassLoaderFactory.GetBootstrapClassLoader() && Array.IndexOf(referencedAssemblies, reference) >= 0
+                && Context.AttributeHelper.IsJavaModule(reference.MainAssembly.ManifestModule);
+        }
+
+        void AddAccessGrants()
+        {
+            var attribute = Context.Resolver.ResolveRuntimeType("System.Runtime.CompilerServices.IgnoresAccessChecksToAttribute").AsReflection();
+            var constructor = attribute.GetConstructor([Context.Types.String]);
+            foreach (var reference in referencedAssemblies)
+                if (IsClassImageReference(reference))
+                    assemblyBuilder.SetCustomAttribute(new CustomAttributeBuilder(constructor, [reference.MainAssembly.GetName().Name]));
         }
 
         internal override bool InternalsVisibleToImpl(RuntimeJavaType wrapper, RuntimeJavaType friend)
@@ -653,7 +685,12 @@ namespace IKVM.Tools.Importer
 
                 try
                 {
+                    if (state.classImage)
+                        AddAccessGrants();
+
                     assemblyBuilder.Save(assemblyFile, state.pekind, state.imageFileMachine);
+                    if (state.classImage)
+                        SaveClassImageIndex(Path.Combine(assemblyDir, assemblyFile));
                 }
                 catch (IOException x)
                 {
@@ -664,6 +701,21 @@ namespace IKVM.Tools.Importer
                     throw new FatalCompilerErrorException(DiagnosticEvent.ErrorWritingFile(Path.Combine(assemblyDir, assemblyFile), x.Message));
                 }
             }
+        }
+
+        internal bool IsClassImage => state.classImage;
+
+        /// <summary>
+        /// Writes the class files the types were compiled from, for a class loader that defines its classes from the assembly.
+        /// </summary>
+        void SaveClassImageIndex(string assemblyPath)
+        {
+            var names = new HashSet<string>();
+            foreach (var reference in referencedAssemblies)
+                if (Context.AttributeHelper.IsJavaModule(reference.MainAssembly.ManifestModule))
+                    names.Add(reference.MainAssembly.GetName().Name);
+
+            File.WriteAllBytes(Path.ChangeExtension(assemblyPath, ClassImageIndex.Extension), ClassImageIndex.Write(classFiles, names));
         }
 
         void AddJavaModuleAttribute(ModuleBuilder mb)
@@ -877,6 +929,7 @@ namespace IKVM.Tools.Importer
                 moduleInfoList.Add(name);
                 moduleBuilder.DefineManifestResource(name, new MemoryStream(data), ResourceAttributes.Public);
             }
+
         }
 
         private static MethodAttributes MapMethodAccessModifiers(IKVM.Tools.Importer.MapXml.MapModifiers mod)

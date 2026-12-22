@@ -244,6 +244,12 @@ namespace IKVM.Runtime
                 // if the wrapper doesn't already exist, that must mean that the type
                 // is a .NET type (or a pre-compiled Java class), which means that it
                 // was "loaded" by an assembly classloader
+#if !IMPORTER && !EXPORTER && !FIRST_PASS
+                // unless it is a class image's, whose classes are those of the loader it is attached to
+                if (ClassImage.FromAssembly(asm) is { } image)
+                    wrapper = image.GetJavaType(type);
+                else
+#endif
                 wrapper = context.AssemblyClassLoaderFactory.FromAssembly(asm).GetJavaTypeFromAssemblyType(type);
             }
 

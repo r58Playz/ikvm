@@ -269,6 +269,10 @@ namespace IKVM.Tools.Importer
                 aliases: ["-nojarstubs"],
                 description: "undocumented temporary option to mitigate risk."));
 
+            Add(ClassImageOption = new Option<bool>(
+                aliases: ["-classimage"],
+                description: "The assembly is an image of a class loader's classes (ikvm.lang.ClassImagePolicy): lists what they were compiled from, and prefers them to classes of the same name in the references."));
+
             Add(AssemblyAttributesOption = new Option<FileInfo[]>(
                 aliases: ["-assemblyattributes"],
                 description: "Read assembly custom attributes from specified class file.")
@@ -458,6 +462,8 @@ namespace IKVM.Tools.Importer
         public Option<bool> StaticOption { get; set; }
 
         public Option<bool> NoJarStubsOption { get; set; }
+
+        public Option<bool> ClassImageOption { get; set; }
 
         public Option<FileInfo[]> AssemblyAttributesOption { get; set; }
 

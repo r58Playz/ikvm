@@ -210,7 +210,42 @@ namespace IKVM.Runtime
             }
         }
 
+#if !IMPORTER && !EXPORTER && !FIRST_PASS
+
+        /// <summary>
+        /// The image the type is from, if it is a class loader's own class compiled ahead of time.
+        /// </summary>
+        readonly ClassImage image;
+
+        volatile bool defined;
+
+        /// <summary>
+        /// Initializes a new instance for a type of a class image.
+        /// </summary>
+        internal RuntimeManagedByteCodeJavaType(RuntimeContext context, string name, Type type, ClassImage image) :
+            this(context, name, type)
+        {
+            this.image = image;
+        }
+
+        internal override RuntimeClassLoader ClassLoader => image?.Loader ?? Context.AssemblyClassLoaderFactory.FromAssembly(type.Assembly);
+
+        /// <summary>
+        /// Called when the image's loader has defined the class.
+        /// </summary>
+        internal void SetDefined() => defined = true;
+
+        internal override void EnsureDefined()
+        {
+            if (image != null && defined == false)
+                image.EnsureDefined(this);
+        }
+
+#else
+
         internal override RuntimeClassLoader ClassLoader => Context.AssemblyClassLoaderFactory.FromAssembly(type.Assembly);
+
+#endif
 
         static ExModifiers GetModifiers(RuntimeContext context, Type type)
         {
