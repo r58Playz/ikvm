@@ -309,6 +309,11 @@ namespace IKVM.Runtime
         internal static int SigLoadAlready;
         internal static int SigLoadDeferred;
 
+        // wasm fork (IKVM_LINK_MISS_CACHE): link-time probes of the bootstrap loader for a name it does not have: searched for,
+        // and answered from the remembered misses
+        internal static int LinkMissSearched;
+        internal static int LinkMissCached;
+
         // wasm fork (IKVM_INDY_DIRECT): LambdaMetafactory call sites linked to a direct target (ByteCodeHelper.
         // TryCreateDirectLambdaCallSite). Emitted is counted at compile time; the built/kept counters at link time, once
         // per bootstrap attempt; installed only where the link CAS was WON, which is the action. emitted > 0 with
@@ -540,7 +545,7 @@ namespace IKVM.Runtime
                 ReportIndy();
             Console.WriteLine($"[IKVM lazybody] inplaceFail stubbed={InPlaceStubbed} stubFailed={InPlaceStubFailed} {InPlaceFailureSummary()}");
             Console.WriteLine($"[IKVM lazybody] unexpDyn {UnexpectedDynamicSummary()}");
-            Console.WriteLine($"[IKVM lazybody] noLoadBootstrapFinds={RuntimeClassLoader.NoLoadFoundInBootstrap} drainRefused finish={DrainFinishRefused} load={DrainLoadRefused}");
+            Console.WriteLine($"[IKVM lazybody] noLoadBootstrapFinds={RuntimeClassLoader.NoLoadFoundInBootstrap} drainRefused finish={DrainFinishRefused} load={DrainLoadRefused} linkMiss searched={LinkMissSearched} cached={LinkMissCached}");
             Console.WriteLine($"[IKVM verifyloads] pairs={VerifyPairs} types={VerifyTypes} drains init={VerifyDrainInit} cctor={VerifyDrainCctor} reflect={VerifyDrainReflect} defined={VerifyLoadNew} failed={VerifyLoadFail} refused={VerifyDrainRefused} | resErr saved={ResErrSaved} hit={ResErrHit} | pendingNoLoad={PendingNoLoad} lmfBail={LmfLazyBail} vhBail={VhLazyBail} superIface={SuperIfaceTriggers} allocInit={AllocInit}");
         }
 

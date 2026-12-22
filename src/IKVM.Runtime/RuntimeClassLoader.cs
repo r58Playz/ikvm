@@ -143,6 +143,15 @@ namespace IKVM.Runtime
             return tw ?? FindLoadedClassLazy(name);
         }
 
+        /// <summary>
+        /// The class registered with this loader under the given name, or null; searches nowhere else.
+        /// </summary>
+        protected RuntimeJavaType FindRegisteredClass(string name)
+        {
+            lock (types)
+                return types.TryGetValue(name, out var tw) ? tw : null;
+        }
+
         internal virtual bool IsClassPublished(string name) => publishedTypes.ContainsKey(name);
 
         /// <summary>Tests defining-loader publication without consulting <c>types</c>.</summary>
@@ -646,7 +655,7 @@ namespace IKVM.Runtime
             {
                 var bootstrap = context.ClassLoaderFactory.GetBootstrapClassLoader();
                 if (bootstrap != this)
-                    return bootstrap.TryLoadClassByName(name);
+                    return bootstrap.ProbeForLink(name);
             }
 #endif
             return null;

@@ -1272,6 +1272,43 @@ namespace IKVM.Runtime
 
             lock (this)
                 delegates = ArrayUtil.Concat(delegates, acl);
+#if !IMPORTER && !FIRST_PASS && !EXPORTER
+                linkMisses.Clear();
+#endif
+            }
+        }
+
+#if !IMPORTER && !FIRST_PASS && !EXPORTER
+
+        // Names ProbeForLink did not find. Each miss searches every delegate assembly for the type and then for a .class
+        // resource, and a Minecraft boot asks for the same few thousand names over and over (84% repeats, 2026-12-21).
+        readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> linkMisses = new();
+
+        /// <summary>
+        /// Resolves a name for another loader's link, which may not load through that loader (RuntimeClassLoader.
+        /// TryTrustedEagerLink). A name not found is not searched for again until a delegate is added: a class defined to this
+        /// loader since is still found, and anything else a stale miss hides is linked lazily, as an unresolved name always is.
+        /// </summary>
+        internal RuntimeJavaType ProbeForLink(string name)
+        {
+            if (linkMisses.ContainsKey(name))
+            {
+                Interlocked.Increment(ref LazyBodyStats.LinkMissCached);
+                return FindRegisteredClass(name);
+            }
+
+            var searched = delegates;
+            var tw = TryLoadClassByName(name);
+            if (tw == null)
+            {
+                Interlocked.Increment(ref LazyBodyStats.LinkMissSearched);
+                if (JVM.LinkMissCache)
+                    lock (this)
+                        if (ReferenceEquals(searched, delegates))
+                            linkMisses.TryAdd(name, 0);
+            }
+
+            return tw;
         }
 
 #if !IMPORTER && !EXPORTER

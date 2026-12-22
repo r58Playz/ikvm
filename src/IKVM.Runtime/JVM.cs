@@ -509,6 +509,12 @@ namespace IKVM.Runtime
         // apart, so 64 is ~3,900 calls (HotSpot's Tier4InvocationThreshold is 5,000). 0 is off.
         internal static readonly int LazySigLoadProbes = ParseInt(SafeGetEnvironmentVariable("IKVM_LAZY_SIGLOAD"), 64);
 
+        /// <summary>
+        /// wasm fork (IKVM_LINK_MISS_CACHE): the bootstrap loader remembers which names a link asked it for and it does not
+        /// have (RuntimeAssemblyClassLoader.ProbeForLink). 0 = search again every time.
+        /// </summary>
+        internal static readonly bool LinkMissCache = ParseInt(SafeGetEnvironmentVariable("IKVM_LINK_MISS_CACHE"), 1) != 0;
+
         // wasm fork (IKVM_LAZY_PARTIAL): after this many unanswered dependency probes -- and after the signature loads
         // above, so a parameter never stays dynamic only because this came first -- relink an in-place candidate anyway
         // and let generation 2 keep the dynamic form for references to the dependencies that are STILL unpublished
