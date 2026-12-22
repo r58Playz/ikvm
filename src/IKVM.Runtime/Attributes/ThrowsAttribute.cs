@@ -33,7 +33,13 @@ namespace IKVM.Attributes
 {
 
     [AttributeUsage(AttributeTargets.Constructor | AttributeTargets.Method)]
-    internal sealed class ThrowsAttribute : Attribute
+    // public: .NET does not return an attribute whose type the assembly it is on cannot access
+#if IMPORTER || EXPORTER
+    internal
+#else
+    public
+#endif
+    sealed class ThrowsAttribute : Attribute
 	{
 
 		internal string[] classes;

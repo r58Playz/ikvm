@@ -1674,7 +1674,15 @@ namespace IKVM.Runtime.JNI
         [MonoPInvokeCallback(typeof(JNINativeInterface.GetStaticMethodIDDelegateType))]
         internal static nint GetStaticMethodID(JNIEnv* pEnv, nint clazz, byte* name, byte* sig)
         {
-            return FindMethodID(pEnv, clazz, name, sig, true);
+            try
+            {
+                return FindMethodID(pEnv, clazz, name, sig, true);
+            }
+            catch (Exception e)
+            {
+                JVM.SetPendingException(e);
+                return 0;
+            }
         }
 
         [MonoPInvokeCallback(typeof(JNINativeInterface.CallStaticObjectMethodADelegateType))]

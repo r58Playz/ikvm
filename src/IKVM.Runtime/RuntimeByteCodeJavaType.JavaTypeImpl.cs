@@ -503,6 +503,10 @@ namespace IKVM.Runtime
                     {
                         foreach (var inner in classFile.InnerClasses)
                         {
+                            // the attribute also lists every nested class of another class that this one mentions
+                            if (inner.innerClass.IsNil || inner.outerClass.IsNil || classFile.GetConstantPoolClass(inner.outerClass) != f.Name)
+                                continue;
+
                             var name = classFile.GetConstantPoolClass(inner.innerClass);
                             var exists = false;
 

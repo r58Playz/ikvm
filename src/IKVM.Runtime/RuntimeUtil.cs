@@ -19,7 +19,7 @@ namespace IKVM.Runtime
         /// <summary>
         /// Returns <c>true</c> if the current runtime is Mono.
         /// </summary>
-        public static bool IsMono { get; } = Type.GetType("Mono.Runtime") != null;
+        public static bool IsMono { get; } = Type.GetType("Mono.Runtime") != null || Type.GetType("Mono.RuntimeStructs") != null; // .NET's Mono has only the second
 
         /// <summary>
         /// Returns <c>true</c> if the current platform is Windows.

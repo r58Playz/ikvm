@@ -153,7 +153,7 @@ namespace IKVM.Java.Externs.java.lang.invoke
                 parameters[0] = mw.DeclaringType.ClassObject;
 
             var returnClass = mw.ReturnType.EnsureLoadable(mw.DeclaringType.ClassLoader).ClassObject;
-            self.vmtarget = CreateMemberNameDelegate(mw, returnClass, !wantSpecial, global::java.lang.invoke.MethodType.methodType(returnClass, parameters));
+            self.vmtarget = CreateMemberNameDelegate(mw, returnClass, !wantSpecial && !mw.IsConstructor, global::java.lang.invoke.MethodType.methodType(returnClass, parameters));
         }
 
         /// <summary>
