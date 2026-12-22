@@ -210,13 +210,19 @@ namespace IKVM.Runtime
             {
                 if (excluded.Contains(ClassImageIndex.Key(kv.Value.Name)))
                 {
-                    Interlocked.Increment(ref Conflicts);
+                    NoteConflict(name);
                     context.ClassLoaderFactory.GetBootstrapClassLoader().Diagnostics.GenericRuntimeError($"Class image {Assembly.GetName().Name}: {name} is not the class it was compiled with, and {kv.Value.Name} is in use.");
                     break;
                 }
             }
 
             Interlocked.Increment(ref Different);
+        }
+
+        void NoteConflict(string name)
+        {
+            Interlocked.Increment(ref Conflicts);
+            Loader.NoteImageConflict(File.Name, name);
         }
 
         /// <summary>
@@ -273,7 +279,10 @@ namespace IKVM.Runtime
 
             Interlocked.Increment(ref LoadedForClass);
             if (Loader.LoadClassByName(javaType.Name) != javaType)
+            {
+                NoteConflict(javaType.Name);
                 throw new LinkageError($"{javaType.Name} is not the class {Assembly.GetName().Name} was compiled with");
+            }
         }
 
     }

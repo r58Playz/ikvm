@@ -54,4 +54,15 @@ public interface ClassImagePolicy {
         return null;
     }
 
+    /**
+     * Called when a class of an image turns out not to be the one this loader has, and compiled code that refers to it is in
+     * use already: the loader defined the class from other bytes and had not said so (changedClasses), or finds another. That
+     * code keeps the image's class, so from here on the program can fail, or go on with two versions of one class. The image is
+     * wrong for this loader, and the program should be started again without it.
+     *
+     * Called with locks held, and on threads that may run no Java code: note it and return.
+     */
+    default void imageConflict(String image, String className) {
+    }
+
 }

@@ -507,8 +507,23 @@ namespace IKVM.Runtime
         internal (string[] Changed, RuntimeClassLoader Loader) GetImageAnswers(string image) => imageAnswers.TryGetValue(image, out var answers) ? answers : (null, this);
 
         /// <summary>
-        /// Loads the assembly of an image for this loader, if it has not. Runs no Java code. Returns null where an assembly can
-        /// be loaded only once and another loader has it.
+        /// Tells the policy that a class of an image in use is not this loader's (ClassImagePolicy.imageConflict).
+        /// </summary>
+        internal void NoteImageConflict(string image, string className)
+        {
+            try
+            {
+                ((ikvm.lang.ClassImagePolicy)javaClassLoader).imageConflict(image, className);
+            }
+            catch (Exception e)
+            {
+                Diagnostics.GenericRuntimeError($"Class image {image}: imageConflict failed: {e.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Loads the assembly of an image for this loader, if it has not. Runs no Java code. Returns null for a file that is no
+        /// assembly, and where an assembly can be loaded only once and another loader has it.
         /// </summary>
         internal ClassImage LoadImage(ClassImageFile file)
         {
@@ -520,13 +535,22 @@ namespace IKVM.Runtime
                 if (images.TryGetValue(file.Name, out image))
                     return image;
 
+                try
+                {
 #if NETCOREAPP
-                image = new ClassImage(file, this, GetImageLoadContext().LoadFromAssemblyPath(file.Path));
+                    image = new ClassImage(file, this, GetImageLoadContext().LoadFromAssemblyPath(file.Path));
 #else
-                var assembly = Assembly.LoadFrom(file.Path);
-                if (ClassImage.FromAssembly(assembly) == null)
-                    image = new ClassImage(file, this, assembly);
+                    var assembly = Assembly.LoadFrom(file.Path);
+                    if (ClassImage.FromAssembly(assembly) == null)
+                        image = new ClassImage(file, this, assembly);
 #endif
+                }
+                catch (Exception e) when (e is BadImageFormatException or System.IO.IOException)
+                {
+                    // those that refer to it have their classes that do translated (ClassImage.Settle)
+                    Diagnostics.GenericRuntimeError($"Class image {file.Name} is not used: {e.Message}");
+                }
+
                 return images[file.Name] = image;
             }
         }
