@@ -214,7 +214,11 @@ namespace IKVM.Java.Externs.jdk.@internal.misc
                     _ => Impl.CompareAndSwapField(o, offset, expected, x),
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -235,7 +239,11 @@ namespace IKVM.Java.Externs.jdk.@internal.misc
                     _ => Impl.CompareAndSwapField(o, offset, expected, x),
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }

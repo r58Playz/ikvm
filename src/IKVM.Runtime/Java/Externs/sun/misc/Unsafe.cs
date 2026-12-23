@@ -1102,7 +1102,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => throw new global::java.lang.IllegalArgumentException(),
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -1149,7 +1153,11 @@ namespace IKVM.Java.Externs.sun.misc
                         throw new global::java.lang.IllegalArgumentException();
                 }
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -1178,7 +1186,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => GetField<bool>(o, offset)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -1215,7 +1227,11 @@ namespace IKVM.Java.Externs.sun.misc
                         break;
                 }
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -1234,6 +1250,18 @@ namespace IKVM.Java.Externs.sun.misc
 #if FIRST_PASS
             throw new NotImplementedException();
 #else
+            if (o is byte[] bytes && (ulong)offset < (ulong)bytes.Length)
+                return bytes[(int)offset];
+
+            return getByteSlow(self, o, offset);
+#endif
+        }
+
+        static byte getByteSlow(object self, object o, long offset)
+        {
+#if FIRST_PASS
+            throw new NotImplementedException();
+#else
             try
             {
                 return o switch
@@ -1244,7 +1272,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => GetField<byte>(o, offset)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -1259,6 +1291,21 @@ namespace IKVM.Java.Externs.sun.misc
         /// <param name="offset"></param>
         /// <param name="x"></param>
         public static void putByte(object self, object o, long offset, byte x)
+        {
+#if FIRST_PASS
+            throw new NotImplementedException();
+#else
+            if (o is byte[] bytes && (ulong)offset < (ulong)bytes.Length)
+            {
+                bytes[(int)offset] = x;
+                return;
+            }
+
+            putByteSlow(self, o, offset, x);
+#endif
+        }
+
+        static void putByteSlow(object self, object o, long offset, byte x)
         {
 #if FIRST_PASS
             throw new NotImplementedException();
@@ -1281,7 +1328,11 @@ namespace IKVM.Java.Externs.sun.misc
                         break;
                 }
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -1345,7 +1396,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => GetField<short>(o, offset)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -1432,7 +1487,11 @@ namespace IKVM.Java.Externs.sun.misc
                         break;
                 }
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -1496,7 +1555,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => GetField<char>(o, offset)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -1577,7 +1640,11 @@ namespace IKVM.Java.Externs.sun.misc
                         break;
                 }
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -1641,7 +1708,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => GetField<int>(o, offset)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -1728,7 +1799,11 @@ namespace IKVM.Java.Externs.sun.misc
                         break;
                 }
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -1792,7 +1867,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => GetField<long>(o, offset)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -1879,7 +1958,11 @@ namespace IKVM.Java.Externs.sun.misc
                         break;
                 }
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -1946,7 +2029,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => GetField<float>(o, offset)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -2034,7 +2121,11 @@ namespace IKVM.Java.Externs.sun.misc
                         break;
                 }
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -2101,7 +2192,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => GetField<double>(o, offset)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -2189,7 +2284,11 @@ namespace IKVM.Java.Externs.sun.misc
                         break;
                 }
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -2469,7 +2568,11 @@ namespace IKVM.Java.Externs.sun.misc
             {
                 throw new global::java.lang.OutOfMemoryError(e.Message).initCause(e);
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -2513,7 +2616,11 @@ namespace IKVM.Java.Externs.sun.misc
             {
                 throw new global::java.lang.OutOfMemoryError(e.Message).initCause(e);
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -2558,7 +2665,11 @@ namespace IKVM.Java.Externs.sun.misc
                 else
                     throw new global::java.lang.IllegalArgumentException();
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -2673,7 +2784,11 @@ namespace IKVM.Java.Externs.sun.misc
                     }
                 }
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3207,7 +3322,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => throw new global::java.lang.IllegalArgumentException(),
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3251,7 +3370,11 @@ namespace IKVM.Java.Externs.sun.misc
                 // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3280,7 +3403,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => GetFieldVolatile<int>(o, offset)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3322,7 +3449,11 @@ namespace IKVM.Java.Externs.sun.misc
                 // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3351,7 +3482,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => GetFieldVolatile<bool>(o, offset)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3393,7 +3528,11 @@ namespace IKVM.Java.Externs.sun.misc
                 // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3422,7 +3561,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => GetFieldVolatile<byte>(o, offset)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3464,7 +3607,11 @@ namespace IKVM.Java.Externs.sun.misc
                 // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3492,7 +3639,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => GetFieldVolatile<short>(o, offset)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3534,7 +3685,11 @@ namespace IKVM.Java.Externs.sun.misc
                 // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3562,7 +3717,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => GetFieldVolatile<char>(o, offset)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3604,7 +3763,11 @@ namespace IKVM.Java.Externs.sun.misc
                 // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3632,7 +3795,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => GetFieldVolatile<long>(o, offset)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3674,7 +3841,11 @@ namespace IKVM.Java.Externs.sun.misc
                 // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3703,7 +3874,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => GetFieldVolatile<float>(o, offset)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3745,7 +3920,11 @@ namespace IKVM.Java.Externs.sun.misc
                 // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3774,7 +3953,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => GetFieldVolatile<double>(o, offset)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3816,7 +3999,11 @@ namespace IKVM.Java.Externs.sun.misc
                 // Cold: <= 0.01% of a 26.2 tick.
                 Thread.MemoryBarrier();
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3940,7 +4127,11 @@ namespace IKVM.Java.Externs.sun.misc
                     _ => CompareAndSwapField(o, offset, expected, x)
                 };
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -3984,7 +4175,11 @@ namespace IKVM.Java.Externs.sun.misc
                     return CompareAndSwapField(o, offset, expected, x);
                 }
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
@@ -4028,7 +4223,11 @@ namespace IKVM.Java.Externs.sun.misc
                     return CompareAndSwapField(o, offset, expected, x);
                 }
             }
-            catch (Exception e) when (e is not global::java.lang.Throwable)
+            catch (global::java.lang.Throwable)
+            {
+                throw;
+            }
+            catch (Exception e)
             {
                 throw new global::java.lang.InternalError(e);
             }
