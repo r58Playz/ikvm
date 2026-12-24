@@ -105,8 +105,60 @@ namespace IKVM.Runtime
 
         protected override void EmitSetImpl(CodeEmitter ilgen)
         {
+#if !IMPORTER
+            // a final field's stub has no setter, but Unsafe writes it all the same
+            if (setter == null && GetField() != null)
+            {
+                BackingField.EmitSet(ilgen);
+                return;
+            }
+#endif
+
             ilgen.Emit(OpCodes.Call, setter);
         }
+
+#if !IMPORTER
+
+        RuntimeJavaField backingField;
+
+        /// <summary>
+        /// The field behind a type 2 access stub, by itself: what Unsafe does it does to that, for which there are no accessors.
+        /// </summary>
+        RuntimeJavaField BackingField => backingField ??= Create(DeclaringType, FieldTypeWrapper, GetField(), Name, Signature, new ExModifiers(Modifiers, false));
+
+        protected override void EmitUnsafeGetImpl(CodeEmitter il)
+        {
+            if (GetField() != null)
+                BackingField.EmitUnsafeGet(il);
+            else
+                base.EmitUnsafeGetImpl(il);
+        }
+
+        protected override void EmitUnsafeVolatileGetImpl(CodeEmitter il)
+        {
+            if (GetField() != null)
+                BackingField.EmitUnsafeVolatileGet(il);
+            else
+                base.EmitUnsafeVolatileGetImpl(il);
+        }
+
+        protected override void EmitUnsafeVolatileSetImpl(CodeEmitter il)
+        {
+            if (GetField() != null)
+                BackingField.EmitUnsafeVolatileSet(il);
+            else
+                base.EmitUnsafeVolatileSetImpl(il);
+        }
+
+        protected override void EmitUnsafeCompareAndSwapImpl(CodeEmitter il)
+        {
+            if (GetField() != null)
+                BackingField.EmitUnsafeCompareAndSwap(il);
+            else
+                base.EmitUnsafeCompareAndSwapImpl(il);
+        }
+
+#endif
 
 #endif
 

@@ -273,6 +273,10 @@ namespace IKVM.Tools.Importer
                 aliases: ["-classimage"],
                 description: "The assembly is an image of a class loader's classes (ikvm.lang.ClassImagePolicy): lists what they were compiled from, and prefers them to classes of the same name in the references."));
 
+            Add(ClassImageLoadsOption = new Option<bool>(
+                aliases: ["-classimageloads"],
+                description: "With -classimage: each class has its loader define it before it is initialized, and then does the class loads HotSpot's verifier would, for a loader that has to see its classes in the order a JVM asks for them."));
+
             Add(AssemblyAttributesOption = new Option<FileInfo[]>(
                 aliases: ["-assemblyattributes"],
                 description: "Read assembly custom attributes from specified class file.")
@@ -464,6 +468,8 @@ namespace IKVM.Tools.Importer
         public Option<bool> NoJarStubsOption { get; set; }
 
         public Option<bool> ClassImageOption { get; set; }
+
+        public Option<bool> ClassImageLoadsOption { get; set; }
 
         public Option<FileInfo[]> AssemblyAttributesOption { get; set; }
 

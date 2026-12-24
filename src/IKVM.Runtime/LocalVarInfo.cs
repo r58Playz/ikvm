@@ -65,10 +65,12 @@ namespace IKVM.Runtime
             {
                 var flags = MethodAnalyzer.ComputePartialReachability(ma, method.Instructions, exceptions, 0, false);
 
-                // if we're emitting debug info, we need to keep dead stores as well...
+                // if we're emitting debug info, we need to keep dead stores as well (but not that of a fault block's exception,
+                // which is not on the stack: merging its type with another store's would turn the fault block back into an
+                // exception handler, too late for the endfinally that its athrow has become)
                 for (int i = 0; i < instructions.Length; i++)
                 {
-                    if ((flags[i] & InstructionFlags.Reachable) != 0 && IsStoreLocal(instructions[i].NormalizedOpCode))
+                    if ((flags[i] & InstructionFlags.Reachable) != 0 && IsStoreLocal(instructions[i].NormalizedOpCode) && !IsFaultBlockStore(ma, instructions, i))
                     {
                         if (localByStoreSite.ContainsKey(MakeKey(i, instructions[i].NormalizedArg1)) == false)
                         {
@@ -392,7 +394,7 @@ namespace IKVM.Runtime
                                 localStoreReaders[i][curr.sites[instructions[i].NormalizedArg1][j]] = "";
                         }
 
-                        if (IsStoreLocal(instructions[i].NormalizedOpCode) && (instructions[i].NormalizedOpCode != NormalizedByteCode.__astore || !RuntimeVerifierJavaType.IsFaultBlockException(codeInfo.GetRawStackTypeWrapper(i, 0))))
+                        if (IsStoreLocal(instructions[i].NormalizedOpCode) && !IsFaultBlockStore(codeInfo, instructions, i))
                         {
                             curr.Store(i, instructions[i].NormalizedArg1);
 
@@ -565,6 +567,14 @@ namespace IKVM.Runtime
                     local = MergeLocals(context, locals, localByStoreSite, local, v);
                 }
             }
+        }
+
+        /// <summary>
+        /// Whether the instruction stores the exception of a fault block, which has no local variable: it only is rethrown.
+        /// </summary>
+        static bool IsFaultBlockStore(CodeInfo codeInfo, ClassFile.Method.Instruction[] instructions, int index)
+        {
+            return instructions[index].NormalizedOpCode == NormalizedByteCode.__astore && RuntimeVerifierJavaType.IsFaultBlockException(codeInfo.GetRawStackTypeWrapper(index, 0));
         }
 
         static long MakeKey(int i, int j)

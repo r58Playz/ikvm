@@ -40,6 +40,7 @@ namespace IKVM.Runtime
         internal static int Missing;
         internal static int Excluded;
         internal static int Different;
+        internal static int Rewritten;
         internal static int Conflicts;
         internal static int Declared;
         internal static int LoadedForClass;
@@ -62,6 +63,11 @@ namespace IKVM.Runtime
         /// </summary>
         internal RuntimeClassLoader Loader { get; }
 
+        /// <summary>
+        /// Whether its classes have the loader define them before they are initialized (ikvmc -classimageloads).
+        /// </summary>
+        internal bool LoadsClasses { get; }
+
         ReadOnlySpan<byte> Table => File.Table;
 
         internal ClassImage(ClassImageFile file, RuntimeClassLoader loader, Assembly assembly)
@@ -70,6 +76,7 @@ namespace IKVM.Runtime
             File = file;
             Loader = loader;
             Assembly = assembly;
+            LoadsClasses = assembly.IsDefined(typeof(IKVM.Attributes.VerifierLoadsAttribute), false);
             types = context.AssemblyClassLoaderFactory.FromAssembly(assembly);
 
             // the classes the loader makes of other bytes are not the image's, nor are those it has defined already, or found through
@@ -172,8 +179,8 @@ namespace IKVM.Runtime
         }
 
         /// <summary>
-        /// The image's type for a class the loader is defining, if it was compiled from exactly these bytes. No bytes at all are the
-        /// loader's word that they would be (<see cref="ClassImages"/>).
+        /// The image's type for a class the loader is defining, if it was compiled from these bytes, or from ones that say the same
+        /// (<see cref="ClassFileMeaning"/>). No bytes at all are the loader's word that they would be (<see cref="ClassImages"/>).
         /// </summary>
         internal RuntimeManagedByteCodeJavaType Find(string name, byte[] bytes)
         {
@@ -195,8 +202,13 @@ namespace IKVM.Runtime
                 Interlocked.Increment(ref Trusted);
             else if (hash != ClassImageIndex.Hash(bytes))
             {
-                NoteDifferent(name);
-                return null;
+                if (ClassImageIndex.MeansTheSame(Table, name, bytes) == false)
+                {
+                    NoteDifferent(name);
+                    return null;
+                }
+
+                Interlocked.Increment(ref Rewritten);
             }
 
             return FindType(name);

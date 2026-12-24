@@ -147,9 +147,16 @@ namespace IKVM.Runtime
 
         internal Type CustomModifier => customModifier;
 
-        internal void SetCustomModifier(Type type)
+        /// <summary>
+        /// Returns a placeholder for the same type that is told apart in signatures by <paramref name="type"/>. The placeholder
+        /// itself is every method's of its loader that names the type (<see cref="RuntimeClassLoader"/> makes one for each name),
+        /// some of them defined already, so a modifier for one method cannot be set on it.
+        /// </summary>
+        /// <param name="type"></param>
+        /// <returns></returns>
+        internal RuntimeUnloadableJavaType WithCustomModifier(Type type)
         {
-            this.customModifier = type;
+            return type == null || type == customModifier ? this : new RuntimeUnloadableJavaType(Context, Name, type);
         }
 
 #if EMITTERS

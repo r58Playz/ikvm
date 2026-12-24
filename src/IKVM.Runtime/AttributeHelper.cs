@@ -67,6 +67,7 @@ namespace IKVM.Runtime
 		ConstructorInfo implementsAttribute;
 		ConstructorInfo throwsAttribute;
 		ConstructorInfo sourceFileAttribute;
+		ConstructorInfo verifierLoadsAttribute;
 		ConstructorInfo lineNumberTableAttribute1;
 		ConstructorInfo lineNumberTableAttribute2;
 		ConstructorInfo enclosingMethodAttribute;
@@ -846,6 +847,16 @@ namespace IKVM.Runtime
 			sourceFileAttribute ??= TypeOfSourceFileAttribute.GetConstructor(new Type[] { context.Types.String });
 			typeBuilder.SetCustomAttribute(new CustomAttributeBuilder(sourceFileAttribute, new object[] { filename }));
 		}
+
+		CustomAttributeBuilder CreateVerifierLoads(int[] types, string[] names)
+		{
+			verifierLoadsAttribute ??= LoadType(typeof(VerifierLoadsAttribute)).GetConstructor(new Type[] { context.Types.Int32.MakeArrayType(), context.Types.String.MakeArrayType() });
+			return new CustomAttributeBuilder(verifierLoadsAttribute, new object[] { types, names });
+		}
+
+		internal void SetVerifierLoads(TypeBuilder typeBuilder, int[] types, string[] names) => typeBuilder.SetCustomAttribute(CreateVerifierLoads(types, names));
+
+		internal void SetVerifierLoads(AssemblyBuilder assemblyBuilder) => assemblyBuilder.SetCustomAttribute(CreateVerifierLoads(new int[0], new string[0]));
 
 		internal void SetSourceFile(ModuleBuilder moduleBuilder, string filename)
 		{

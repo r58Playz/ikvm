@@ -165,12 +165,10 @@ namespace IKVM.Runtime
                         methods[i].SetDeprecated();
                 }
 
-#if !IMPORTER
                 // JLS 12.4.2 step 7: initializing a class initializes its superinterfaces that declare default methods
                 // first, which takes a class initializer to do it from (FinishContext emits the calls)
                 if (hasclinit == false && RuntimeByteCodeJavaType.GetSuperInterfacesToInitialize(wrapper) != null)
                     hasclinit = true;
-#endif
 
                 if (hasclinit)
                     wrapper.SetHasStaticInitializer();
@@ -300,7 +298,11 @@ namespace IKVM.Runtime
                         typeAttribs |= TypeAttributes.Abstract;
                     if (f.IsFinal)
                         typeAttribs |= TypeAttributes.Sealed;
+#if IMPORTER
+                    if (!hasclinit && wrapper.classLoader is not ImportClassLoader { ClassesLoadThemselves: true })
+#else
                     if (!hasclinit)
+#endif
                         typeAttribs |= TypeAttributes.BeforeFieldInit;
 #if IMPORTER
 
@@ -981,8 +983,6 @@ namespace IKVM.Runtime
                     if (mw.ReturnType.IsUnloadable || baseMethod.ReturnType.IsUnloadable)
                     {
                         // unloadable types can never cause a loader constraint violation
-                        if (mw.ReturnType.IsUnloadable && baseMethod.ReturnType.IsUnloadable)
-                            ((RuntimeUnloadableJavaType)mw.ReturnType).SetCustomModifier(((RuntimeUnloadableJavaType)baseMethod.ReturnType).CustomModifier);
                     }
                     else
                     {
@@ -1003,10 +1003,6 @@ namespace IKVM.Runtime
                         if (here[i].IsUnloadable || there[i].IsUnloadable)
                         {
                             // unloadable types can never cause a loader constraint violation
-                            if (here[i].IsUnloadable && there[i].IsUnloadable)
-                            {
-                                ((RuntimeUnloadableJavaType)here[i]).SetCustomModifier(((RuntimeUnloadableJavaType)there[i]).CustomModifier);
-                            }
                         }
                         else
                         {
@@ -1018,6 +1014,8 @@ namespace IKVM.Runtime
                         }
                     }
                 }
+
+                mw.AdoptUnloadableModifiers(baseMethod);
             }
 
             int GetFieldIndex(RuntimeJavaField fw)
@@ -2438,6 +2436,54 @@ namespace IKVM.Runtime
                 }
             }
 
+#if IMPORTER
+
+            /// <summary>
+            /// Whether <see cref="RuntimeManagedByteCodeJavaType"/> finds the Java name and signature of a method without a
+            /// <see cref="NameSigAttribute"/>: the name is the CLR's, and every type in the signature is there as itself, so that
+            /// the type's own Java name is what the signature had (GetNameSigFromMethodBase, GetParameterTypeWrapper).
+            /// </summary>
+            static bool IsNameSigImplied(MethodBuilder method, RuntimeJavaMethod wrapper, ClassFile.Method m)
+            {
+                // the caller ID is a parameter only the CLR signature has
+                if (wrapper.HasCallerID)
+                    return false;
+
+                if (m.IsConstructor)
+                {
+                    if (method.Name != ConstructorInfo.ConstructorName)
+                        return false;
+                }
+                else if (method.IsSpecialName || method.Name != m.Name || m.Name.StartsWith(NamePrefix.Bridge, StringComparison.Ordinal))
+                {
+                    return false;
+                }
+
+                if (IsSignatureTypeImplied(wrapper.ReturnType) == false)
+                    return false;
+
+                foreach (var parameter in wrapper.GetParameters())
+                    if (IsSignatureTypeImplied(parameter) == false)
+                        return false;
+
+                return true;
+            }
+
+            static bool IsSignatureTypeImplied(RuntimeJavaType type)
+            {
+                if (type.IsPrimitive)
+                    return true;
+
+                // what has a custom modifier or a substitute in the signature (GetModOpt, TypeAsSignatureType), and ghosts, which are value types there
+                if (type.IsUnloadable || type.IsGhostArray)
+                    return false;
+
+                var element = type.IsArray ? type.GetUltimateElementTypeWrapper() : type;
+                return element.IsPrimitive || (element.IsErasedOrBoxedPrimitiveOrRemapped == false && element.IsGhost == false && element.IsNonPrimitiveValueType == false);
+            }
+
+#endif
+
             internal override MethodBase LinkMethod(RuntimeJavaMethod mw)
             {
                 Debug.Assert(mw != null);
@@ -2585,10 +2631,11 @@ namespace IKVM.Runtime
 #if IMPORTER
                     wrapper.Context.AttributeHelper.SetThrowsAttribute(method, exceptions);
 
-                    // Persist the original Java method identity for all emitted methods so
-                    // later managed-wrapper lookups can resolve Java override chains without
-                    // depending on the CLR-visible method name.
-                    if (method is MethodBuilder emittedMethod && !(classFile.IsInterface && !m.IsStatic && !m.IsPublic))
+                    // Persist the original Java method identity so later managed-wrapper lookups can resolve
+                    // Java override chains without depending on the CLR-visible method name. Where the CLR's
+                    // name and signature say the same, which is most methods, the attribute would only be
+                    // metadata: 24 bytes and up for each, in memory for as long as the assembly is.
+                    if (method is MethodBuilder emittedMethod && !(classFile.IsInterface && !m.IsStatic && !m.IsPublic) && !IsNameSigImplied(emittedMethod, methods[index], m))
                         wrapper.Context.AttributeHelper.SetNameSig(emittedMethod, m.Name, m.Signature);
 
                     if (setModifiers || m.IsInternal || (m.Modifiers & (Modifiers.Synthetic | Modifiers.Bridge)) != 0)

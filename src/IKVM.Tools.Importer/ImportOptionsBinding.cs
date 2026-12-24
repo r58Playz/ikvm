@@ -206,6 +206,9 @@ namespace IKVM.Tools.Importer
             if (context.ParseResult.GetValueForOption(command.ClassImageOption) is true)
                 options.ClassImage = true;
 
+            if (context.ParseResult.GetValueForOption(command.ClassImageLoadsOption) is true)
+                options.ClassImageLoads = true;
+
             if (context.ParseResult.GetValueForOption(command.WarningLevel4Option) is true)
                 options.WarningLevel4Option = true;
 

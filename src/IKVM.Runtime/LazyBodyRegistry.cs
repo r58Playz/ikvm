@@ -546,7 +546,7 @@ namespace IKVM.Runtime
             Console.WriteLine($"[IKVM lazybody] inplaceFail stubbed={InPlaceStubbed} stubFailed={InPlaceStubFailed} {InPlaceFailureSummary()}");
             Console.WriteLine($"[IKVM lazybody] unexpDyn {UnexpectedDynamicSummary()}");
 #if !IMPORTER && !EXPORTER && !FIRST_PASS
-            Console.WriteLine($"[IKVM classimage] defined={ClassImage.Defined} declared={ClassImage.Declared} loadedForClass={ClassImage.LoadedForClass} trusted={ClassImage.Trusted} missing={ClassImage.Missing} excluded={ClassImage.Excluded} different={ClassImage.Different} conflicts={ClassImage.Conflicts}");
+            Console.WriteLine($"[IKVM classimage] defined={ClassImage.Defined} declared={ClassImage.Declared} loadedForClass={ClassImage.LoadedForClass} trusted={ClassImage.Trusted} missing={ClassImage.Missing} excluded={ClassImage.Excluded} rewritten={ClassImage.Rewritten} different={ClassImage.Different} conflicts={ClassImage.Conflicts}");
 #endif
             Console.WriteLine($"[IKVM lazybody] noLoadBootstrapFinds={RuntimeClassLoader.NoLoadFoundInBootstrap} drainRefused finish={DrainFinishRefused} load={DrainLoadRefused} linkMiss searched={LinkMissSearched} cached={LinkMissCached}");
             Console.WriteLine($"[IKVM verifyloads] pairs={VerifyPairs} types={VerifyTypes} drains init={VerifyDrainInit} cctor={VerifyDrainCctor} reflect={VerifyDrainReflect} defined={VerifyLoadNew} failed={VerifyLoadFail} refused={VerifyDrainRefused} | resErr saved={ResErrSaved} hit={ResErrHit} | pendingNoLoad={PendingNoLoad} lmfBail={LmfLazyBail} vhBail={VhLazyBail} superIface={SuperIfaceTriggers} allocInit={AllocInit}");

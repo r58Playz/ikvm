@@ -360,6 +360,28 @@ namespace IKVM.Runtime
             }
         }
 
+        /// <summary>
+        /// Gives the unloadable types of this method's signature the custom modifiers they have in the method it overrides. Only
+        /// before the method is defined.
+        /// </summary>
+        /// <param name="baseMethod"></param>
+        internal void AdoptUnloadableModifiers(RuntimeJavaMethod baseMethod)
+        {
+            AssertLinked();
+
+            if (returnTypeWrapper is RuntimeUnloadableJavaType ret && baseMethod.ReturnType is RuntimeUnloadableJavaType baseRet)
+                returnTypeWrapper = ret.WithCustomModifier(baseRet.CustomModifier);
+
+            var baseParameters = baseMethod.GetParameters();
+            RuntimeJavaType[] parameters = null;
+            for (int i = 0; i < parameterTypeWrappers.Length; i++)
+                if (parameterTypeWrappers[i] is RuntimeUnloadableJavaType par && baseParameters[i] is RuntimeUnloadableJavaType basePar && par.WithCustomModifier(basePar.CustomModifier) is var own && own != par)
+                    (parameters ??= (RuntimeJavaType[])parameterTypeWrappers.Clone())[i] = own;
+
+            if (parameters != null)
+                parameterTypeWrappers = parameters;
+        }
+
         internal RuntimeJavaType[] GetParameters()
         {
             AssertLinked();

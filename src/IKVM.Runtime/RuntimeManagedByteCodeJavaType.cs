@@ -241,6 +241,75 @@ namespace IKVM.Runtime
                 image.EnsureDefined(this);
         }
 
+#if !FIRST_PASS
+
+        const int LoaderBusyMs = 10_000;
+
+        /// <summary>
+        /// The class is about to be initialized: has its loader define it, and runs its verifier loads (ByteCodeHelper.LinkImageClass).
+        /// </summary>
+        internal void LoadBeforeInit()
+        {
+            // the drain may not call a Java class loader (R514): the class is loaded when Java code next asks for it
+            if (image == null || ByteCodeHelper.InRelinkDrain)
+                return;
+
+            if (defined == false)
+            {
+                // Java loads a class before it takes the lock to initialize it, and this thread has that one already. Another that
+                // is loading may wait for it with the loader locked, so do not wait for the loader for ever.
+                var loader = image.Loader.GetJavaClassLoader();
+                if (System.Threading.Monitor.TryEnter(loader, LoaderBusyMs) == false)
+                {
+                    Context.ClassLoaderFactory.GetBootstrapClassLoader().Diagnostics.GenericRuntimeError($"{Name} is initialized before it is loaded: another thread has its class loader");
+                    return;
+                }
+
+                try
+                {
+                    EnsureDefined();
+                }
+                finally
+                {
+                    System.Threading.Monitor.Exit(loader);
+                }
+            }
+
+            LinkForVerification(VerifierLoads.ReasonCctor);
+        }
+
+        int verifierLinkState;
+
+        internal override void LinkForVerification(int reason)
+        {
+            if (image is not { LoadsClasses: true } || JVM.VerifyLoads == false || System.Threading.Volatile.Read(ref verifierLinkState) != 0 || ByteCodeHelper.InRelinkDrain)
+                return;
+
+            if (System.Threading.Interlocked.CompareExchange(ref verifierLinkState, 1, 0) != 0)
+                return;
+
+            BaseTypeWrapper?.LinkForVerification(reason);
+            foreach (var iface in Interfaces)
+                iface.LinkForVerification(reason);
+
+            if (type.GetCustomAttributes(typeof(VerifierLoadsAttribute), false) is [VerifierLoadsAttribute loads])
+            {
+                var pairs = new VerifierLoads.Pair[loads.Types.Length / 2];
+                for (int i = 0; i < pairs.Length; i++)
+                    pairs[i] = new(NameOf(loads.Types[i * 2]), NameOf(loads.Types[i * 2 + 1]));
+                VerifierLoads.Drain(this, pairs, reason);
+
+                string NameOf(int number) => number switch
+                {
+                    0 => null,
+                    < 0 => UnicodeUtil.UnescapeInvalidSurrogates(loads.Names[-1 - number]),
+                    _ => Context.ClassLoaderFactory.GetJavaTypeFromType(type.Module.ResolveType(number))?.Name,
+                };
+            }
+        }
+
+#endif
+
         internal override java.lang.Class FrameClassObject
         {
             get
@@ -318,6 +387,11 @@ namespace IKVM.Runtime
                 return clinitMethod != null;
             }
         }
+
+        /// <summary>
+        /// Whether any class can call this one's class initializer trigger.
+        /// </summary>
+        internal bool HasPublicStaticInitializer => HasStaticInitializer && clinitMethod.IsPublic;
 
         internal override RuntimeJavaType[] Interfaces
         {
@@ -531,6 +605,25 @@ namespace IKVM.Runtime
                 return wrappers.ToArray();
             }
         }
+
+#if !IMPORTER && !EXPORTER
+
+        /// <inheritdoc />
+        internal override bool DeclaresInnerClass(RuntimeJavaType inner)
+        {
+            // compiled as a nested type of ours: anonymous and local classes are too, but have no declaring class to ask
+            if (inner is RuntimeManagedByteCodeJavaType && inner.TypeAsTBD.DeclaringType == type)
+                return true;
+
+            foreach (var name in Context.AttributeHelper.GetNonNestedInnerClasses(type))
+                if (name == inner.Name && ClassLoader.LoadClassByName(name) == inner)
+                    return true;
+
+            // a member defined at run time in place of the one compiled with us
+            return inner is not RuntimeManagedByteCodeJavaType && base.DeclaresInnerClass(inner);
+        }
+
+#endif
 
         internal override RuntimeJavaType DeclaringTypeWrapper
         {

@@ -8,8 +8,8 @@ namespace IKVM.Runtime
 {
 
     /// <summary>
-    /// The table a class image carries of the class files it was compiled from: a class's name to a 128-bit hash of its bytes,
-    /// and which other classes each one refers to. It is an open-addressed hash table with no strings in it, so that attaching
+    /// The table a class image carries of the class files it was compiled from: a class's name to a 128-bit hash of its bytes and
+    /// one of what they say (<see cref="ClassFileMeaning"/>), and which other classes each one refers to. It is an open-addressed hash table with no strings in it, so that attaching
     /// an image of ten thousand classes allocates nothing per class. It is a file of its own beside the assembly, whose name
     /// ends in .classes: what a loader can use of an image is known before the assembly is loaded. Written by ikvmc, read
     /// by <see cref="ClassImageFile"/>.
@@ -25,9 +25,9 @@ namespace IKVM.Runtime
         internal const string Extension = ".classes";
 
         const uint Magic = 0x584D4943; // "CIMX"
-        const int Version = 3;
+        const int Version = 4;
         const int HeaderSize = 24;
-        const int EntrySize = 24;
+        const int EntrySize = 40;
 
         /// <summary>
         /// MurmurHash3_x64_128. It identifies a class file; it is not a defence against one made to collide, which could
@@ -139,10 +139,10 @@ namespace IKVM.Runtime
         }
 
         /// <summary>
-        /// Writes the table of the given classes: name to the hash of the class file and the classes it refers to; and the names
+        /// Writes the table of the given classes: name to the hashes of the class file and the classes it refers to; and the names
         /// of the assemblies they were compiled against.
         /// </summary>
-        internal static byte[] Write(IReadOnlyDictionary<string, ((ulong, ulong) Hash, HashSet<string> References)> classes, IReadOnlyCollection<string> assemblies)
+        internal static byte[] Write(IReadOnlyDictionary<string, ((ulong, ulong) Hash, (ulong, ulong) Meaning, HashSet<string> References)> classes, IReadOnlyCollection<string> assemblies)
         {
             var slots = 16;
             while (slots < classes.Count * 2)
@@ -166,6 +166,8 @@ namespace IKVM.Runtime
                     BinaryPrimitives.WriteUInt64LittleEndian(entry, key);
                     BinaryPrimitives.WriteUInt64LittleEndian(entry.Slice(8), kv.Value.Hash.Item1);
                     BinaryPrimitives.WriteUInt64LittleEndian(entry.Slice(16), kv.Value.Hash.Item2);
+                    BinaryPrimitives.WriteUInt64LittleEndian(entry.Slice(24), kv.Value.Meaning.Item1);
+                    BinaryPrimitives.WriteUInt64LittleEndian(entry.Slice(32), kv.Value.Meaning.Item2);
                     ids.Add(kv.Key, i);
                     bySlot[i] = kv.Value.References;
                     break;
@@ -275,6 +277,19 @@ namespace IKVM.Runtime
 
             hash = default;
             return false;
+        }
+
+        /// <summary>
+        /// Whether a class file of other bytes says the same as the one the image's class of that name was compiled from.
+        /// </summary>
+        internal static bool MeansTheSame(ReadOnlySpan<byte> table, string name, ReadOnlySpan<byte> classFile)
+        {
+            if (FindEntry(table, Key(name)) is var i && i < 0)
+                return false;
+
+            var entry = table.Slice(HeaderSize + i * EntrySize, EntrySize);
+            var (a, b) = ClassFileMeaning.Hash(classFile);
+            return (a | b) != 0 && a == BinaryPrimitives.ReadUInt64LittleEndian(entry.Slice(24)) && b == BinaryPrimitives.ReadUInt64LittleEndian(entry.Slice(32));
         }
 
         internal static bool Contains(ReadOnlySpan<byte> table, ulong key) => FindEntry(table, key) >= 0;

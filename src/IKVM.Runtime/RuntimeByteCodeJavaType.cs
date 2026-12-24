@@ -470,36 +470,66 @@ namespace IKVM.Runtime
             impl = impl.Finish();
         }
 
-#if !IMPORTER
-
         /// <summary>
         /// The superinterfaces initializing <paramref name="type"/> must initialize first (JLS 12.4.2 step 7, HotSpot's
         /// initialize_super_interfaces): depth first over its direct interfaces in declaration order, those that declare a
         /// non-static, non-abstract method -- and have a class initializer, since initializing one without is not
         /// observable. Null for an interface (only a class initializes its superinterfaces) or when there are none. Only
-        /// interfaces of the shared dynamic module, whose class initializer trigger a class can always call.
+        /// interfaces whose class initializer trigger a class can call (<see cref="CanInitializeWithClass"/>). The static
+        /// compiler does it for class images, whose classes behave as if they were compiled at run time.
         /// </summary>
         internal static List<RuntimeJavaType> GetSuperInterfacesToInitialize(RuntimeJavaType type)
         {
+#if IMPORTER
+            if (type.IsInterface || type.ClassLoader is not IKVM.Tools.Importer.ImportClassLoader { IsClassImage: true })
+                return null;
+#else
             if (JVM.InitSuperInterfaces == false || type.IsInterface || type.ClassLoader is RuntimeAssemblyClassLoader)
                 return null;
+#endif
 
             List<RuntimeJavaType> list = null;
-            CollectSuperInterfacesToInitialize(type, ref list);
+            CollectSuperInterfacesToInitialize(type, type.ClassLoader, ref list);
             return list;
         }
 
-        static void CollectSuperInterfacesToInitialize(RuntimeJavaType type, ref List<RuntimeJavaType> list)
+        /// <summary>
+        /// Whether the interface can be initialized with a class of <paramref name="loader"/>: one of the shared dynamic module
+        /// or of a class image, which the static compiler sees as the image it compiles or one it refers to. The others,
+        /// java.base's above all, only extend their like, so that their methods need not be loaded to find out about them.
+        /// </summary>
+        static bool CanInitializeWithClass(RuntimeJavaType iface, RuntimeClassLoader loader)
+        {
+#if IMPORTER
+            return iface.ClassLoader == loader || ((IKVM.Tools.Importer.ImportClassLoader)loader).SharesLoaderWith(iface.ClassLoader);
+#else
+            return iface is RuntimeByteCodeJavaType or RuntimeManagedByteCodeJavaType && iface.ClassLoader is not RuntimeAssemblyClassLoader;
+#endif
+        }
+
+        /// <summary>
+        /// Whether it has a class initializer trigger, and any class can call that.
+        /// </summary>
+        static bool HasInitializerTrigger(RuntimeJavaType iface)
+        {
+#if IMPORTER
+            return iface.HasStaticInitializer;
+#else
+            return iface is RuntimeManagedByteCodeJavaType compiled ? compiled.HasPublicStaticInitializer : iface.HasStaticInitializer;
+#endif
+        }
+
+        static void CollectSuperInterfacesToInitialize(RuntimeJavaType type, RuntimeClassLoader loader, ref List<RuntimeJavaType> list)
         {
             foreach (var iface in type.Interfaces)
             {
-                if (iface is not RuntimeByteCodeJavaType || iface.ClassLoader is RuntimeAssemblyClassLoader)
+                if (CanInitializeWithClass(iface, loader) == false)
                     continue;
 
-                if (HasNonStaticConcreteMethods(iface))
-                    CollectSuperInterfacesToInitialize(iface, ref list);
+                if (HasNonStaticConcreteMethods(iface, loader))
+                    CollectSuperInterfacesToInitialize(iface, loader, ref list);
 
-                if (iface.HasStaticInitializer && DeclaresNonStaticConcreteMethods(iface) && (list == null || list.Contains(iface) == false))
+                if (HasInitializerTrigger(iface) && DeclaresNonStaticConcreteMethods(iface) && (list == null || list.Contains(iface) == false))
                     (list ??= new List<RuntimeJavaType>()).Add(iface);
             }
         }
@@ -513,27 +543,23 @@ namespace IKVM.Runtime
             return false;
         }
 
-        static bool HasNonStaticConcreteMethods(RuntimeJavaType iface)
+        static bool HasNonStaticConcreteMethods(RuntimeJavaType iface, RuntimeClassLoader loader)
         {
             if (DeclaresNonStaticConcreteMethods(iface))
                 return true;
 
             foreach (var superInterface in iface.Interfaces)
-                if (superInterface is RuntimeByteCodeJavaType && HasNonStaticConcreteMethods(superInterface))
+                if (CanInitializeWithClass(superInterface, loader) && HasNonStaticConcreteMethods(superInterface, loader))
                     return true;
 
             return false;
         }
 
-#endif
-
-#if !FIRST_PASS && !IMPORTER && !EXPORTER
+#if !FIRST_PASS && !EXPORTER
 
         // wasm fork: HotSpot verifier loads (VerifierLoads). Collected while the first generation of each method
         // compiles, published when the class finishes, pending until the first link point.
         VerifierLoads.Builder verifierLoadBuilder;
-        VerifierLoads.Pair[] pendingVerifierLoads;
-        int verifierLinkState;
 
         /// <summary>
         /// Adds the verifier loads of a method compiled while this class finishes. Only the finishing thread calls it.
@@ -542,6 +568,48 @@ namespace IKVM.Runtime
         {
             (verifierLoadBuilder ??= new VerifierLoads.Builder()).AddRange(pairs);
         }
+
+#endif
+
+#if IMPORTER
+
+        /// <summary>
+        /// The collected verifier loads as a <see cref="IKVM.Attributes.VerifierLoadsAttribute"/> says them.
+        /// </summary>
+        internal void EmitVerifierLoads(TypeBuilder typeBuilder)
+        {
+            if (verifierLoadBuilder == null)
+                return;
+
+            var types = new List<int>();
+            var names = new List<string>();
+            foreach (var pair in verifierLoadBuilder.ToArray())
+            {
+                types.Add(Number(pair.Target));
+                types.Add(Number(pair.Source));
+            }
+
+            Context.AttributeHelper.SetVerifierLoads(typeBuilder, types.ToArray(), names.ToArray());
+
+            int Number(string name)
+            {
+                if (name == null)
+                    return 0;
+
+                if (classLoader.TryLoadClassByName(name) is { IsUnloadable: false } type)
+                    return ((ModuleBuilder)typeBuilder.Module).GetTypeToken(type.TypeAsBaseType).Token;
+
+                names.Add(UnicodeUtil.EscapeInvalidSurrogates(name));
+                return -names.Count;
+            }
+        }
+
+#endif
+
+#if !FIRST_PASS && !IMPORTER && !EXPORTER
+
+        VerifierLoads.Pair[] pendingVerifierLoads;
+        int verifierLinkState;
 
         /// <summary>
         /// Makes the collected verifier loads pending. Called by the finish before the finished type is published, so a

@@ -82,7 +82,7 @@ namespace IKVM.Tools.Importer
         readonly List<RuntimeJavaType> dynamicallyImportedTypes = new List<RuntimeJavaType>();
         readonly List<string> jarList = new List<string>();
         readonly List<string> moduleInfoList = new List<string>();
-        readonly Dictionary<string, ((ulong, ulong), HashSet<string>)> classFiles = new Dictionary<string, ((ulong, ulong), HashSet<string>)>();
+        readonly Dictionary<string, ((ulong, ulong), (ulong, ulong), HashSet<string>)> classFiles = new Dictionary<string, ((ulong, ulong), (ulong, ulong), HashSet<string>)>();
         readonly HashSet<string> stubAssemblyNames = new HashSet<string>();
         List<RuntimeJavaType> javaTypes;
         FakeTypes fakeTypes;
@@ -393,7 +393,7 @@ namespace IKVM.Tools.Importer
                     {
                         var tw = DefineClass(f, null);
                         if (state.classImage)
-                            classFiles.Add(name, (ClassImageIndex.Hash(data), ClassImageIndex.GetReferences(data)));
+                            classFiles.Add(name, (ClassImageIndex.Hash(data), ClassFileMeaning.Hash(data), ClassImageIndex.GetReferences(data)));
 
                         // we successfully created the type, so we don't need to include the class as a resource
                         if (state.nojarstubs)
@@ -487,6 +487,9 @@ namespace IKVM.Tools.Importer
 
         void AddAccessGrants()
         {
+            if (ClassesLoadThemselves)
+                Context.AttributeHelper.SetVerifierLoads(assemblyBuilder);
+
             var attribute = Context.Resolver.ResolveRuntimeType("System.Runtime.CompilerServices.IgnoresAccessChecksToAttribute").AsReflection();
             var constructor = attribute.GetConstructor([Context.Types.String]);
             foreach (var reference in referencedAssemblies)
@@ -704,6 +707,11 @@ namespace IKVM.Tools.Importer
         }
 
         internal bool IsClassImage => state.classImage;
+
+        /// <summary>
+        /// Whether each class has its loader define it before it is initialized (ByteCodeHelper.LinkImageClass).
+        /// </summary>
+        internal bool ClassesLoadThemselves => state.classImageLoads;
 
         /// <summary>
         /// Writes the class files the types were compiled from, for a class loader that defines its classes from the assembly.

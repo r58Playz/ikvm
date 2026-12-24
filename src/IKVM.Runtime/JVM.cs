@@ -46,8 +46,10 @@ namespace IKVM.Runtime
         // diffing load order/set against a real JVM run with -verbose:class
         internal static readonly bool TraceLoadClass = SafeGetEnvironmentVariable("IKVM_TRACE_LOADCLASS") != null;
         // logs every class a Java class loader defines, with the loader and the type whose verifier loads were being
-        // run at the time, for diffing definition order against a real JVM run with -Xlog:class+load
-        internal static readonly bool TraceDefine = SafeGetEnvironmentVariable("IKVM_TRACE_DEFINE") != null;
+        // run at the time, for diffing definition order against a real JVM run with -Xlog:class+load. A value other than 1 is
+        // part of a class's name: only those are logged, with the stack
+        internal static readonly string TraceDefineOf = SafeGetEnvironmentVariable("IKVM_TRACE_DEFINE");
+        internal static readonly bool TraceDefine = TraceDefineOf != null;
 
         // wasm fork: HotSpot's verifier loads classes while it links a class (assignability checks of call arguments,
         // receivers, field values, returns, athrow and catch types); lazy linking defers every one of them to the first

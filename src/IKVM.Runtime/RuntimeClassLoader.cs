@@ -658,7 +658,9 @@ namespace IKVM.Runtime
                     var drain = VerifierLoads.CurrentDrain;
                     if (drain != null)
                         Interlocked.Increment(ref LazyBodyStats.VerifyLoadNew);
-                    if (JVM.TraceDefine)
+                    if (JVM.TraceDefine && JVM.TraceDefineOf != "1" && name.Contains(JVM.TraceDefineOf))
+                        Console.Error.WriteLine($"[IKVM define] {name} loader={javaClassLoader?.GetType().FullName ?? "<boot>"} at {Environment.StackTrace}");
+                    else if (JVM.TraceDefine && JVM.TraceDefineOf == "1")
                         Console.Error.WriteLine($"[IKVM define] {name} loader={javaClassLoader?.GetType().FullName ?? "<boot>"} tid={Environment.CurrentManagedThreadId} drain={drain?.Name ?? "-"}");
 #endif
                     return def;

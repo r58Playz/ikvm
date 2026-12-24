@@ -711,6 +711,22 @@ namespace IKVM.Runtime
         }
 
         /// <summary>
+        /// wasm fork: called first thing by the static constructor of each class of an image that was compiled to load its
+        /// classes (ikvmc -classimageloads). Compiled code comes to a class without its loader; this is the last point by which
+        /// Java has loaded it, so the loader defines it now, and the class loads of its verification follow. Declared
+        /// unconditionally with only the body compiled out, like RelinkBody.
+        /// </summary>
+        public static void LinkImageClass(RuntimeTypeHandle type)
+        {
+#if FIRST_PASS || IMPORTER || EXPORTER
+            throw new NotImplementedException();
+#else
+            if (JVM.Context.ClassLoaderFactory.GetJavaTypeFromType(Type.GetTypeFromHandle(type)) is RuntimeManagedByteCodeJavaType javaType)
+                javaType.LoadBeforeInit();
+#endif
+        }
+
+        /// <summary>
         /// Called by every class initializer IKVM compiles, with its own type, as it returns normally (IKVM_MH_INIT_DONE):
         /// the record <see cref="ClassInitTracker"/> answers Unsafe.shouldBeInitialized from. Never throws. Declared
         /// unconditionally with only the body compiled out, like RelinkBody: ikvmc binds it by name against the FIRST_PASS
@@ -1629,15 +1645,11 @@ namespace IKVM.Runtime
             if (classFile == null)
                 return null;
 
-            // DELIBERATELY still LoadMode.Link, unlike the in-place path's LinkNoLoad.
-            //
-            // The eager link carries a real hazard -- it can re-enter Knot from inside a Mixin transform and
-            // leave a class defined without its mixins -- but at this path's volume it does not fire in
-            // practice: control runs show 0-1 `ReEntrantTransformerError` against 189 for the batched
-            // in-place path, which concentrates up to 48 classes' worth of linking into one arbitrary
-            // execution point. This is the SHIPPED default, so changing it would move the baseline every
-            // in-place measurement is compared against. Leave it until it is measured on its own.
-            classFile.Link(entry.Wrapper, LoadMode.Link);
+            // LinkNoLoad, as the in-place path: this runs at a method's first call, and loading all the class file names there
+            // is what no JVM does. A class loader whose transformers are still being registered then defines classes without
+            // them (LaunchWrapper's: Mixin's MixinTargetAlreadyLoadedException), or is entered again from inside a transform.
+            // A body that needs what is not loaded yet is declined below and stays as generation 1 has it.
+            classFile.Link(entry.Wrapper, LoadMode.LinkNoLoad);
             var m = classFile.Methods[entry.MethodIndex];
 
             // Re-checked here and not only at candidacy: the analyzer has now run, so this is the authoritative
@@ -1682,16 +1694,17 @@ namespace IKVM.Runtime
             ilgen.CheckLabels();
             ilgen.DoEmit();
 
-            // Did the second generation actually resolve anything? Nothing verified this before, and the
-            // whole premise of the feature is that relinking with LoadMode.Link leaves no __dynamic_* behind.
-            // It must be asked AFTER Compile: the __dynamic_* opcodes are assigned by MethodAnalyzer, which
+            // Asked AFTER Compile: the __dynamic_* opcodes are assigned by MethodAnalyzer, which
             // runs inside the Compiler constructor, so asking earlier reads the pre-analysis opcode stream
             // and answers "clean" for every method -- the exact bug that once made the candidacy gate reject
             // everything while looking healthy.
             if (Compiler.HasDynamicReferences(m))
+            {
                 Interlocked.Increment(ref LazyBodyStats.Gen2UnexpectedDynamic);
-            else
-                Interlocked.Increment(ref LazyBodyStats.Gen2Clean);
+                return null;
+            }
+
+            Interlocked.Increment(ref LazyBodyStats.Gen2Clean);
 
             if (scratch != null)
             {

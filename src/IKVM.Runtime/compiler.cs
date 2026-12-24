@@ -183,7 +183,7 @@ namespace IKVM.Runtime
             }
 
             Profiler.Enter("MethodAnalyzer");
-#if !IMPORTER && !FIRST_PASS
+#if !FIRST_PASS
             // the first generation of a lazily linked class's method records the class loads HotSpot's verifier would
             // do for it (VerifierLoads); a verify error drops them
             var recordVerifierLoads = VerifierLoads.ShouldRecord(finish, clazz);
@@ -199,14 +199,14 @@ namespace IKVM.Runtime
                 MethodAnalyzer verifier = finish.Context.MethodAnalyzerFactory.Create(host, clazz, mw, classFile, m, classLoader, retypedArgs);
                 exceptions = MethodAnalyzer.UntangleExceptionBlocks(finish.Context, classFile, m);
                 ma = verifier.GetCodeInfoAndErrors(exceptions, out harderrors);
-#if !IMPORTER && !FIRST_PASS
+#if !FIRST_PASS
                 verified = true;
 #endif
                 localVars = new LocalVarInfo(ma, classFile, m, exceptions, mw, classLoader);
             }
             finally
             {
-#if !IMPORTER && !FIRST_PASS
+#if !FIRST_PASS
                 if (recordVerifierLoads)
                     VerifierLoads.End(displacedRecorder, verified ? clazz : null);
 #endif
@@ -3860,8 +3860,7 @@ namespace IKVM.Runtime
                         RuntimeJavaType tw = ma.GetStackTypeWrapper(instructionIndex, args.Length - 1 - i);
                         if (tw.IsUnloadable || (args[i].IsInterfaceOrInterfaceArray && NeedsInterfaceDownCast(tw, args[i])))
                         {
-                            // declaringType is null on the invokedynamic path
-                            ilGenerator.EmitAssertType(args[i].TypeAsTBD, "IKVM interface-downcast: arg #" + i + " (" + args[i].Name + ") in " + classFile.Name + "." + m.Name + m.Signature + (declaringType != null ? " calling " + declaringType.Name : ""));
+                            ilGenerator.EmitAssertType(args[i].TypeAsTBD, "IKVM interface-downcast: argument is no " + args[i].Name);
                             Profiler.Count("InterfaceDownCast");
                         }
                     }
@@ -3874,7 +3873,7 @@ namespace IKVM.Runtime
                 {
                     if (declaringType.IsInterface)
                     {
-                        ilGenerator.EmitAssertType(declaringType.TypeAsTBD, "IKVM interface-downcast: receiver (" + declaringType.Name + ") in " + classFile.Name + "." + m.Name + m.Signature);
+                        ilGenerator.EmitAssertType(declaringType.TypeAsTBD, "IKVM interface-downcast: receiver is no " + declaringType.Name);
                     }
                     else if (declaringType.IsNonPrimitiveValueType)
                     {

@@ -773,6 +773,16 @@ namespace IKVM.Runtime
                         Aj.EmitConvStackTypeToSignatureType(ilgen, Ti);
                     }
                 }
+
+                // a method of a ghost interface is one of a value type: it is called on the address of the receiver, also where that
+                // is an argument (CharSequence::chars) and not captured. On the value itself, it takes the object's first word for
+                // a reference
+                if (i + k == 0 && Aj.IsGhost && implMethod.Kind is (MethodHandleKind.InvokeInterface or MethodHandleKind.InvokeVirtual or MethodHandleKind.InvokeSpecial))
+                {
+                    var receiver = ilgen.DeclareLocal(Aj.TypeAsSignatureType);
+                    ilgen.Emit(OpCodes.Stloc, receiver);
+                    ilgen.Emit(OpCodes.Ldloca, receiver);
+                }
             }
 
             switch (implMethod.Kind)

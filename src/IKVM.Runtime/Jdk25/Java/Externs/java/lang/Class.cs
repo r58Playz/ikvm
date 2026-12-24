@@ -266,9 +266,8 @@ namespace IKVM.Java.Externs.java.lang
 
                 declaringType.Finish();
 
-                foreach (var declaringTypeInnerType in declaringType.InnerClasses)
-                    if (declaringTypeInnerType.Name == type.Name && declaringTypeInnerType.EnsureLoadable(declaringType.ClassLoader) == type)
-                        return declaringType.ClassObject;
+                if (declaringType.DeclaresInnerClass(type))
+                    return declaringType.ClassObject;
 
                 throw new IncompatibleClassChangeError(string.Format("{0} and {1} disagree on InnerClasses attribute", declaringType.Name, type.Name));
             }

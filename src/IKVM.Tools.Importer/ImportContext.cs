@@ -651,6 +651,7 @@ namespace IKVM.Tools.Importer
             }
 
             compilerOptions.classImage = options.ClassImage;
+            compilerOptions.classImageLoads = options.ClassImage && options.ClassImageLoads;
 
             if (options.NoJarStubs)    // undocumented temporary option to mitigate risk
             {

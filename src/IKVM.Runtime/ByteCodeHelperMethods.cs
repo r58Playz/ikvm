@@ -79,6 +79,8 @@ namespace IKVM.Runtime
         internal readonly MethodInfo RelinkBody;
         /// <summary>Called first by a lazily linked class's static constructor; see ByteCodeHelper.LinkVerifierLoads.</summary>
         internal readonly MethodInfo LinkVerifierLoads;
+        /// <summary>Called first by the static constructors of a class image that loads its classes; see ByteCodeHelper.LinkImageClass.</summary>
+        internal readonly MethodInfo LinkImageClass;
         /// <summary>Called by a class initializer as it returns normally; see ByteCodeHelper.ClassInitDone.</summary>
         internal readonly MethodInfo ClassInitDone;
         internal readonly MethodInfo DynamicMapException;
@@ -178,6 +180,7 @@ namespace IKVM.Runtime
             BuildLazyBody = GetHelper(typeofByteCodeHelper, "BuildLazyBody");
             RelinkBody = GetHelper(typeofByteCodeHelper, "RelinkBody");
             LinkVerifierLoads = GetHelper(typeofByteCodeHelper, "LinkVerifierLoads");
+            LinkImageClass = GetHelper(typeofByteCodeHelper, "LinkImageClass");
             ClassInitDone = GetHelper(typeofByteCodeHelper, "ClassInitDone");
             DynamicMapException = GetHelper(typeofByteCodeHelper, "DynamicMapException");
             DynamicCallerID = GetHelper(typeofByteCodeHelper, "DynamicCallerID");

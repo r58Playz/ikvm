@@ -1669,6 +1669,26 @@ namespace IKVM.Runtime
         // NOTE this property can only be called for finished types!
         internal virtual RuntimeJavaType[] InnerClasses => Array.Empty<RuntimeJavaType>();
 
+#if !IMPORTER && !EXPORTER
+
+        /// <summary>
+        /// Returns whether this type's InnerClasses attribute has <paramref name="inner"/> as a member. As in HotSpot
+        /// (Reflection::check_for_inner_class) the other members are not loaded for the answer: a class can be asked for its
+        /// declaring class where one of its siblings cannot be loaded. Only for finished types.
+        /// </summary>
+        /// <param name="inner"></param>
+        /// <returns></returns>
+        internal virtual bool DeclaresInnerClass(RuntimeJavaType inner)
+        {
+            foreach (var type in InnerClasses)
+                if (type.Name == inner.Name && type.EnsureLoadable(ClassLoader) == inner)
+                    return true;
+
+            return false;
+        }
+
+#endif
+
         // NOTE this property can only be called for finished types!
         internal virtual RuntimeJavaType DeclaringTypeWrapper => null;
 
@@ -1809,7 +1829,7 @@ namespace IKVM.Runtime
                 // for any interface reference
                 else if (IsInterfaceOrInterfaceArray && (sourceType == null || sourceType.IsUnloadable || !sourceType.IsAssignableTo(this)))
                 {
-                    ilgen.EmitAssertType(TypeAsTBD, "IKVM interface-downcast: checkcast to " + Name + (sourceType != null ? " from " + sourceType.Name : ""));
+                    ilgen.EmitAssertType(TypeAsTBD, "IKVM interface-downcast: value is no " + Name);
                     Profiler.Count("InterfaceDownCast");
                 }
                 else if (IsNonPrimitiveValueType)

@@ -2442,6 +2442,32 @@ namespace IKVM.Java.Externs.sun.misc
 #endif
         }
 
+#if !FIRST_PASS
+
+        /// <summary>
+        /// Allocates, or reallocates, native memory. Where there is none left, unreachable objects may hold some (direct
+        /// buffers free theirs through a cleaner), and in a 32 bit address space the GC heap may take up the rest: collect
+        /// before giving up, as java.nio.Bits does.
+        /// </summary>
+        static IntPtr AllocNative(IntPtr ptr, IntPtr len)
+        {
+            for (var attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    return ptr == IntPtr.Zero ? Marshal.AllocHGlobal(len) : Marshal.ReAllocHGlobal(ptr, len);
+                }
+                catch (OutOfMemoryException) when (attempt < 2)
+                {
+                    System.GC.Collect();
+                    if (attempt == 1)
+                        System.Threading.Thread.Sleep(50); // for the cleaners of what that found unreachable
+                }
+            }
+        }
+
+#endif
+
         /// <summary>
         /// Implementation of native method 'allocateMemory'.
         /// </summary>
@@ -2460,7 +2486,7 @@ namespace IKVM.Java.Externs.sun.misc
                     return 0;
 
                 var len = (IntPtr)bytes + sizeof(IntPtr);
-                var ptr = Marshal.AllocHGlobal(len);
+                var ptr = AllocNative(IntPtr.Zero, len);
                 Marshal.WriteIntPtr(ptr, len);
                 System.GC.AddMemoryPressure((long)len);
                 return IntPtrToJLongAddress(IntPtr.Add(ptr, IntPtr.Size));
@@ -2497,14 +2523,13 @@ namespace IKVM.Java.Externs.sun.misc
                     return 0;
                 }
 
-                // remove memory pressure
                 var ptr = IntPtr.Subtract(JLongAddressToIntPtr(address), IntPtr.Size);
-                var len = Marshal.ReadIntPtr(ptr);
-                System.GC.RemoveMemoryPressure((long)len);
+                var old = Marshal.ReadIntPtr(ptr);
 
-                // reallocate and add memory pressure
-                len = (IntPtr)bytes + sizeof(IntPtr);
-                ptr = Marshal.ReAllocHGlobal(ptr, len);
+                // reallocate, and move the memory pressure once that has succeeded: the old block stays valid otherwise
+                var len = (IntPtr)bytes + sizeof(IntPtr);
+                ptr = AllocNative(ptr, len);
+                System.GC.RemoveMemoryPressure((long)old);
                 Marshal.WriteIntPtr(ptr, len);
                 System.GC.AddMemoryPressure((long)len);
                 return IntPtrToJLongAddress(IntPtr.Add(ptr, IntPtr.Size));

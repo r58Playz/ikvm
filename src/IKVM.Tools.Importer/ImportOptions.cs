@@ -226,6 +226,8 @@ namespace IKVM.Tools.Importer
 
         public bool ClassImage { get; set; } = false;
 
+        public bool ClassImageLoads { get; set; } = false;
+
         /// <summary>
         /// Path to the IKVM.Runtime assembly.
         /// </summary>

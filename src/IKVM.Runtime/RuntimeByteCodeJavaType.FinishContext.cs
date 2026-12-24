@@ -430,6 +430,12 @@ namespace IKVM.Runtime
             private bool IsLazyBodyCandidate(RuntimeJavaMethod mw, ClassFile.Method m, out string[] dependencies, bool inPlace = false)
             {
                 dependencies = Array.Empty<string>();
+#if IMPORTER
+                // The id a trampoline or hook carries is an index into this process's registry. A compiled assembly runs in
+                // another process, where the same number is some class's that is compiled there: its body ran in place of this
+                // one's. So a compiled assembly has first-generation bodies alone, and says so without a trampoline.
+                return false;
+#else
                 // No body to move, or a body that must run exactly where it is: a constructor's trampoline
                 // would run before the object is initialised, and a static initialiser's before the type is.
                 if (m.IsAbstract || m.IsNative || m.Instructions == null)
@@ -505,6 +511,7 @@ namespace IKVM.Runtime
                     return LazyBodyStats.Reject(ref LazyBodyStats.RejSigUnloadable);
 
                 return LazyBodyStats.Accept();
+#endif
             }
 
             /// <summary>
@@ -1171,11 +1178,12 @@ namespace IKVM.Runtime
 
                 AddInheritedDefaultInterfaceMethods(methods);
 
-#if !IMPORTER
                 var superInterfacesToInitialize = RuntimeByteCodeJavaType.GetSuperInterfacesToInitialize(wrapper);
+#if !IMPORTER
                 if (clinitIndex != -1 || (basehasclinit && !classFile.IsInterface) || classFile.HasInitializedFields || superInterfacesToInitialize != null)
 #else
-                if (clinitIndex != -1 || (basehasclinit && !classFile.IsInterface) || classFile.HasInitializedFields)
+                var loadsItself = wrapper.classLoader is ImportClassLoader { ClassesLoadThemselves: true };
+                if (clinitIndex != -1 || (basehasclinit && !classFile.IsInterface) || classFile.HasInitializedFields || superInterfacesToInitialize != null || loadsItself)
 #endif
                 {
                     MethodBuilder cb;
@@ -1201,21 +1209,30 @@ namespace IKVM.Runtime
                     }
 #endif
 
+#if IMPORTER
+                    // Java has loaded and linked a class by the time it initializes it
+                    if (loadsItself)
+                    {
+                        ilGenerator.Emit(OpCodes.Ldtoken, typeBuilder);
+                        ilGenerator.Emit(OpCodes.Call, context.ByteCodeHelperMethods.LinkImageClass);
+                    }
+#endif
+
                     // before we call the base class initializer, we need to set the non-final static ConstantValue fields
                     EmitConstantValueInitialization(fields, ilGenerator);
                     if (basehasclinit)
                         wrapper.BaseTypeWrapper.EmitRunClassConstructor(ilGenerator);
 
-#if !IMPORTER
                     // JLS 12.4.2 step 7: after the superclass, the superinterfaces that declare default methods
                     if (superInterfacesToInitialize != null)
                     {
                         foreach (var iface in superInterfacesToInitialize)
                             iface.EmitRunClassConstructor(ilGenerator);
 
+#if !IMPORTER
                         System.Threading.Interlocked.Add(ref LazyBodyStats.SuperIfaceTriggers, superInterfacesToInitialize.Count);
-                    }
 #endif
+                    }
 
                     if (clinitIndex != -1)
                     {
@@ -1370,6 +1387,7 @@ namespace IKVM.Runtime
 
 #if IMPORTER
                 AddImplementsAttribute();
+                wrapper.EmitVerifierLoads(typeBuilder);
 #endif
 
                 Type type;

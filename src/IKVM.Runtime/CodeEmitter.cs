@@ -2526,7 +2526,8 @@ namespace IKVM.Runtime
         // As above, but attaches a diagnostic message to the thrown
         // IncompatibleClassChangeError. The default (message-less) throw is
         // useless for locating a failing interface downcast, so callers on the
-        // interface-downcast paths pass context (compiling method + target type).
+        // interface-downcast paths name the target type. Not the method, which the stack trace has: an assembly
+        // holds 16 MB of string literals, and there are tens of thousands of these in a large one.
         internal void EmitAssertType(Type type, string message)
         {
             var isnull = DefineLabel();

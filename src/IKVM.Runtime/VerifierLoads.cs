@@ -131,8 +131,8 @@ namespace IKVM.Runtime
                 return;
 
             // both loaded: the loads HotSpot does already happened
-            var targetLoaded = target.IsUnloadable == false;
-            var sourceLoaded = source.IsUnloadable == false;
+            var targetLoaded = IsLoaded(target);
+            var sourceLoaded = IsLoaded(source);
             if (targetLoaded && sourceLoaded)
                 return;
 
@@ -182,10 +182,34 @@ namespace IKVM.Runtime
             if (sourceLoaded || sourceName[0] == '[')
                 sourceName = null;
 
+#if IMPORTER
+            // not loaded where this will run, but known
+            if (targetName != null && target.IsUnloadable == false)
+            {
+                var t = target;
+                for (var i = 0; i < dims && t != null; i++)
+                    t = t.ElementTypeWrapper;
+                if (t == null || t.IsInterface)
+                    sourceName = null;
+            }
+#endif
+
             if (targetName == null && sourceName == null)
                 return;
 
             rec.Add(new Pair(targetName, sourceName));
+        }
+
+        /// <summary>
+        /// Whether the type needs no load where the code runs. To the static compiler that is the class library's.
+        /// </summary>
+        static bool IsLoaded(RuntimeJavaType type)
+        {
+#if IMPORTER
+            return type.IsUnloadable == false && type.ClassLoader == type.Context.ClassLoaderFactory.GetBootstrapClassLoader();
+#else
+            return type.IsUnloadable == false;
+#endif
         }
 
         /// <summary>
@@ -206,7 +230,7 @@ namespace IKVM.Runtime
             return null;
         }
 
-#if !IMPORTER && !FIRST_PASS && !EXPORTER
+#if !FIRST_PASS && !EXPORTER
 
         /// <summary>
         /// Whether the method being compiled records its verifier loads: the first generation of a method of a lazily
@@ -214,7 +238,11 @@ namespace IKVM.Runtime
         /// </summary>
         internal static bool ShouldRecord(RuntimeByteCodeJavaType.FinishContext finish, RuntimeByteCodeJavaType clazz)
         {
+#if IMPORTER
+            return clazz.ClassLoader is IKVM.Tools.Importer.ImportClassLoader { ClassesLoadThemselves: true };
+#else
             return JVM.VerifyLoads && finish.IsLazyRecompile == false && ByteCodeHelper.InRelinkDrain == false && clazz.ClassLoader.LinksLazily;
+#endif
         }
 
         /// <summary>
@@ -240,6 +268,10 @@ namespace IKVM.Runtime
             if (commitTo != null && rec != null && rec.Count > 0)
                 commitTo.AddVerifierLoads(rec);
         }
+
+#endif
+
+#if !IMPORTER && !FIRST_PASS && !EXPORTER
 
         [ThreadStatic]
         static RuntimeJavaType currentDrain;
@@ -267,7 +299,7 @@ namespace IKVM.Runtime
         /// the class, but the class is already usable here and its first execution reports the error as before. The
         /// loaded classes are not finished; HotSpot's verifier only loads.
         /// </summary>
-        internal static void Drain(RuntimeByteCodeJavaType type, Pair[] pairs, int reason)
+        internal static void Drain(RuntimeJavaType type, Pair[] pairs, int reason)
         {
             switch (reason)
             {
@@ -316,7 +348,7 @@ namespace IKVM.Runtime
                 Console.Error.WriteLine($"[IKVM verifyloads] {ReasonName(reason)} {type.Name}: {pairs.Length} pair(s) done");
         }
 
-        static RuntimeJavaType TryLoad(RuntimeByteCodeJavaType type, string name)
+        static RuntimeJavaType TryLoad(RuntimeJavaType type, string name)
         {
             try
             {
